@@ -82,6 +82,31 @@ public static class KuldharaUIBuilder
 
         var hPause = IconBtn("Btn_Pause", hud, "Pictoicon_Control_Pause", new Vector2(1, 1), new Vector2(-44, -44), 64);
 
+        // ---------- Camera viewfinder (shown while the camera is raised) ----------
+        var vf = Rect("Viewfinder", hud);
+        Stretch(vf, 0, 0, 0, 0);
+        var vfGroup = Group(vf, 0f);
+        var corners = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+        foreach (var cn in corners)
+        {
+            var dir = new Vector2(cn.x * 2 - 1, cn.y * 2 - 1); // -1/+1 per axis: which way the bracket opens
+            var ch = Img("CornerH", vf, null, A(OffWhite, .7f));
+            Place(ch.rectTransform, cn, new Vector2(-dir.x * 120, -dir.y * 96), new Vector2(90, 4));
+            var cv = Img("CornerV", vf, null, A(OffWhite, .7f));
+            Place(cv.rectTransform, cn, new Vector2(-dir.x * 120, -dir.y * 96), new Vector2(4, 90));
+        }
+        var rec = Txt("Rec", vf, "<color=#C0392B>\u25CF</color> REC", 30, OffWhite, TextAlignmentOptions.TopRight);
+        rec.characterSpacing = 10;
+        Place(rec.rectTransform, new Vector2(1, 1), new Vector2(-150, -130), new Vector2(240, 50)); // top-left is the objective
+        var ring = Img("FocusRing", vf, SprCircle, A(Ochre, .9f));
+        Place(ring.rectTransform, new Vector2(.5f, .5f), Vector2.zero, new Vector2(84, 84));
+        ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360; ring.fillAmount = 0f;
+        var dot = Img("Centre", vf, SprCircle, A(OffWhite, .6f));
+        Place(dot.rectTransform, new Vector2(.5f, .5f), Vector2.zero, new Vector2(8, 8));
+        var flashImg = Img("Flash", hud, null, Color.white);
+        Stretch(flashImg.rectTransform, 0, 0, 0, 0);
+        var flashGroup = Group(flashImg.rectTransform, 0f);
+
         // ---------- Overlays (paused) ----------
         var pause = Backdrop("PausePanel", R, Dim);
         var pc = Stack(Panel(pause, new Vector2(620, 560), "Paused"));
@@ -143,7 +168,7 @@ public static class KuldharaUIBuilder
         Set(so, "relicCountText", null); Set(so, "journalText", journalText);
         SetArray(so, "relicSlots", new Object[0]);
         so.ApplyModifiedPropertiesWithoutUndo();
-        WirePlayer(mobile, prompt, promptGroup);
+        WirePlayer(mobile, prompt, promptGroup, vfGroup, ring, flashGroup);
 
         foreach (var p in new[] { hud, pause, confirm, settings, journal, lose, win }) p.gameObject.SetActive(false);
         EditorSceneManager.MarkSceneDirty(gp.scene);
@@ -257,7 +282,7 @@ public static class KuldharaUIBuilder
     }
 
     // Interaction prompt + contextual Use button + Crouch; the buttons also become look blockers so touching them doesn't turn the view.
-    static void WirePlayer(Canvas mobile, TMP_Text prompt, CanvasGroup promptGroup)
+    static void WirePlayer(Canvas mobile, TMP_Text prompt, CanvasGroup promptGroup, CanvasGroup viewfinder, Image focusRing, CanvasGroup flash)
     {
         var pc = Object.FindFirstObjectByType<PlayerController>();
         if (!pc) { Debug.LogError("No PlayerController in scene"); return; }
@@ -271,10 +296,18 @@ public static class KuldharaUIBuilder
         Set(si, "promptGroup", promptGroup); Set(si, "useButton", use);
         si.ApplyModifiedPropertiesWithoutUndo();
 
+        var camBtn = mobile ? mobile.transform.Find("Diya Btn")?.GetComponent<MobileButton>() : null;
+        var vfc = pc.GetComponent<CameraViewfinder>();
+        if (!vfc) vfc = pc.gameObject.AddComponent<CameraViewfinder>();
+        var sv = new SerializedObject(vfc);
+        Set(sv, "view", pc.GetComponentInChildren<Camera>()); Set(sv, "raiseButton", camBtn);
+        Set(sv, "overlay", viewfinder); Set(sv, "focusRing", focusRing); Set(sv, "flash", flash);
+        sv.ApplyModifiedPropertiesWithoutUndo();
+
         var sp = new SerializedObject(pc);
         Set(sp, "crouchButton", crouch);
         var blockers = sp.FindProperty("lookBlockers");
-        foreach (var b in new MobileButton[] { use, crouch })
+        foreach (var b in new MobileButton[] { use, crouch, camBtn })
         {
             if (!b) continue;
             bool has = false;
@@ -306,7 +339,7 @@ public static class KuldharaUIBuilder
         // so every button is one short reach away and none sit in a cramped square. 38 units = ~114 px at 1080p (> 48 dp).
         Vector2 thumb = new Vector2(-64, 62);
         ActionBtn(mobile, "Use Btn", "Pictoicon_Key", thumb, 50);
-        string[] arc = { "Torch Btn", "Diya Btn", "Crouch Btn", "Sprint Btn" }; // Diya Btn becomes the camera (M1 slice 2)
+        string[] arc = { "Torch Btn", "Diya Btn", "Crouch Btn", "Sprint Btn" }; // "Diya Btn" kept as the object name; it is the camera button
         string[] icons = { "Pictoicon_Bulb", "Pictoicon_Camera", "Pictoicon_Arrow_Down", "Pictoicon_Shoes" };
         for (int i = 0; i < arc.Length; i++)
         {
@@ -365,7 +398,7 @@ public static class KuldharaUIBuilder
                 items.Add(t.rectTransform);
             }
             foreach (var s in screen.GetComponentsInChildren<Selectable>()) items.Add((RectTransform)s.transform);
-            if (screen.name == "HudPanel") foreach (Transform c in screen) items.Add((RectTransform)c); // HUD blocks sit side by side
+            if (screen.name == "HudPanel") foreach (Transform c in screen) if (c.name != "Viewfinder" && c.name != "Flash") items.Add((RectTransform)c); // HUD blocks sit side by side; full-screen camera layers excluded
 
             for (int a = 0; a < items.Count; a++)
                 for (int b = a + 1; b < items.Count; b++)

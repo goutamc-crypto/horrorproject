@@ -52,12 +52,12 @@ Source: `Kuldhara_The_Last_Silence_Story.md` (Downloads, Dec 2026). It **replace
 | System | Status | New-story use |
 |---|---|---|
 | `PlayerController` FPS move, sprint/stamina, mobile joystick, `IsHidden` | [DONE] | Keep. [MODIFY] add crouch/crawl, interact raycast, head-bob tuning, FPP hands |
-| `TorchController` torch toggle, `InBeam()`, Diya-mode oil | [MODIFY] | Torch → flashlight with **battery** (reuse oil timer code). Diya-mode → candidate for **camera viewfinder** (see Open decisions) |
+| `TorchController` torch toggle, `InBeam()`, Diya-mode oil | [DONE] | Torch → flashlight with **battery** (reuse oil timer code). Diya-mode → candidate for **camera viewfinder** (see Open decisions) |
 | `GhostChaser` hidden/watch/stalk/notice/chase/attack, vanishes when looked away, NavMesh | [MODIFY] | Map onto Silent One states. Add **"freeze while observed"** rule, voice-imitation triggers, scripted hunt toggles per chapter |
 | `HidingSpot` trigger zones (bushes) | [DONE] | Reuse for cupboards, under beds, niches. [OPT] hide-peek camera |
 | `ObjectiveTrigger` collect N + story text, goal trigger | [MODIFY] | Generalise "diya" → story item (recording, page, photo, key) |
 | `GameManager` HUD, quest text, journal, toasts, retry, chapter end | [MODIFY] | Chapter state machine, subtitles/dialogue, checkpoint save. Journal → "Aarav's notes" |
-| `PastReveal` beam-only visibility | [MODIFY] | Camera-anomaly reveals / memory ghosts. Story says the village has **no people**, so the 8 `_PastReveals` villagers have no current role |
+| `PastReveal` beam-only visibility | [DONE: visible only through the camera] | Camera-anomaly reveals / memory ghosts. Story says the village has **no people**, so the 8 `_PastReveals` villagers have no current role |
 | `HorrorAudio` (Play3D, vocals), `LightFlicker`, `GhostTrigger`, `MapUI`, `SettingsUI`, Mobile* | [DONE] | Voice traps, candle/flicker scares, gate scare, map, settings (add graphics tier) |
 | `KuldharaLevelBuilder` / `KuldharaUIBuilder` | [DONE] | Keep as the single source of layout. New sets (interiors, underground) go in **separate scenes**, not the builder |
 | Village layout: gate, square, shop, temple, haveli, baori, cursed well, walls | [DONE] | Prologue/Ch1/Ch3/Ending in place. Baori + cursed well = extra Ch1 exploration/evidence spots |
@@ -226,7 +226,10 @@ Rebuild: **Tools > Kuldhara > Build Level**, then **Bake Map Texture**, then **B
 |--------|-----|
 | GameManager | Menu, HUD, diyas count, story/journal, retry, chapter end, toasts |
 | PlayerController | FPS movement, sprint/stamina, mobile input, `IsHidden` |
-| TorchController | Torch on/off, Diya-mode, oil, `InBeam()` |
+| TorchController | Flashlight on/off (F), battery drain, low-battery flicker, sway |
+| CameraViewfinder | Camera raise (Q / camera button): zoom, REC overlay, auto-photo when a PhotoTarget is held in the centre for 1 s; `InView()` used by PastReveal; raised camera lures the Silent One |
+| PhotoTarget | Evidence to photograph; sets key `photo:<id>`, journal note, `onPhotographed` event |
+| Pickup (Recording) | Plays an AudioClip, transcript shown as toast + saved to journal |
 | PastReveal | Object visible/collidable only inside the diya beam |
 | HidingSpot | Trigger zone that hides the player |
 | GhostChaser | Chudail AI: hidden, watch, stalk, notice, chase, attack |
@@ -282,6 +285,53 @@ houses under 15k.
 
 **8. Dadi's diary**
 > A single old leather-bound personal diary, worn brown cover, loose yellowed pages sticking out, a faded marigold flower pressed inside, closed, isolated object centered, 3/4 top angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+### New story models, P1 (Prologue + Chapter 1 vertical slice)
+
+Same rules: one object, plain background, PBR. Budgets: characters 15–20k triangles, props < 5k, house shells < 15k.
+Items 1–2 need rigs: run `Tools/Blender/rig.py` (humanoid); the Silent One then gets custom creepy clips.
+
+**S1. The Silent One (main enemy)**
+> Full body of a tall emaciated humanoid creature about 8 feet tall, extremely thin body with unnaturally long arms, long bony fingers reaching to the knees, smooth almost-human face with no eyes, nose or mouth, head slightly tilted, dark dusty burnt-looking cracked skin like charred clay, no clothes, no hair, standing upright in neutral A-pose with arms slightly away from the body, facing camera, plain light grey background, soft even lighting, no shadows, no text, realistic, horror game character
+
+**S2. First-person arms (Aarav)**
+> Not a good image-to-3D target (needs clean topology + rig). Use Mixamo / Unity Asset Store FPS arms, short sleeves of a dark utility jacket, Indian skin tone; animations: idle hold, hold flashlight, raise camera, reach / pick up, open door.
+
+**S3. Handheld video camera (Aarav's, held in FPP view)**
+> A single modern compact handheld camcorder, matte black body with worn edges, flip-out side screen open, short lens with lens hood, small red record light, a wrist strap, used and dusty, isolated object centered, 3/4 angle, plain light grey background, soft even studio lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
+
+**S4. Kabir's damaged camera (Chapter 1 key item)**
+> A single small handheld action camera with a cracked lens, scratched dark grey plastic body, sand in the seams, a frayed fabric strap, a sticker half peeled off, lying on its side, isolated object centered, 3/4 top angle, plain light grey background, soft even studio lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
+
+**S5. Old broken-down jeep (Prologue, ending)**
+> A single old open-top Indian off-road jeep like a 1990s Mahindra style utility vehicle, faded olive green paint, dusty and sun-bleached, canvas soft top folded, spare wheel on the back, bonnet slightly open, one flat front tyre, side mirror intact, desert dust on the body, isolated vehicle centered, full view, 3/4 front angle, plain light grey background, soft even lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
+
+**S6. Audio recorder / phone (recordings, ending call)**
+> A single old smartphone lying face up with a cracked screen and a worn rubber case, next to nothing else, dusty, isolated object centered, top 3/4 angle, plain light grey background, soft even studio lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
+
+**S7. Small stone courtyard gate (Prologue: Kabir's voice behind it)**
+> A single small old Rajasthani courtyard gate in a short yellow sandstone wall, arched opening with a weathered wooden two-panel door with iron studs and a rusted ring handle, about 2 metres tall, sand at the base, isolated object centered, full view, front 3/4 angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+**S8. Abandoned meal (Chapter 1 evidence)**
+> A single traditional brass thali plate on the floor with a half-eaten dried-up meal, broken roti pieces, two small steel katoris tipped over, a brass lota cup lying on its side, dust over everything, isolated object centered, top 3/4 angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+**S9. Old photo frame (Chapter 1 evidence)**
+> A single small old wooden photo frame with cracked glass, the photo inside faded and blank, lying slightly tilted, dusty, isolated object centered, 3/4 angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+**S10. Wooden cupboard (hiding spot)**
+> A single tall old Rajasthani wooden cupboard almirah, two doors with simple carved panels and iron hinges, one door slightly open, faded blue paint flaking off, dusty, isolated object centered, full view, front 3/4 angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+**S11. Enterable house shell (replaces House_Small for Chapter 1 interiors)**
+> A single small abandoned Kuldhara village house in Rajasthan, one storey, rough yellow-brown sandstone walls, flat stone roof, an open empty doorway with no door, two small open windows, the interior visible through the doorway as one empty room, walls of even thickness, sand-blown, isolated building centered, full view, 3/4 angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
+> Note: image-to-3D usually closes doorways. If it does, build the shell from KuldharaKit wall pieces in Unity and use this model only for the exterior look.
+
+**S12. Flashlight battery pickup**
+> A single pair of old AA batteries held together with a rubber band, worn labels with no text, slightly dirty, isolated object centered, 3/4 top angle, plain light grey background, soft even studio lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
+
+**S13. Iron key**
+> A single old hand-forged iron door key with a ring bow, rusty, about 10 cm long, isolated object centered, top 3/4 angle, plain light grey background, soft even studio lighting, no shadows, no text, photorealistic PBR textures, game asset
+
+Footprints in sand = a decal texture, not a model.
 
 ### Replacements for weak models
 

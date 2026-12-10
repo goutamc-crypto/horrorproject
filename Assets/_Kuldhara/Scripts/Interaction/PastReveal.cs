@@ -1,7 +1,6 @@
 using UnityEngine;
 
-// The village as it was in 1825: renderers and colliders under this object exist only inside the diya beam.
-// Put it on a relic to make it findable (and collectable) only in Diya-mode.
+// Memory ghosts / things only the camera sees: renderers and colliders under this object exist only through the viewfinder.
 public class PastReveal : MonoBehaviour
 {
     private Renderer[] renderers;
@@ -17,7 +16,7 @@ public class PastReveal : MonoBehaviour
 
     private void Update()
     {
-        bool lit = TorchController.DiyaLit && TorchController.Instance.InBeam(transform.position);
+        bool lit = CameraViewfinder.Raised && CameraViewfinder.Instance.InView(transform.position, 0.5f, 40f, transform);
         if (lit == shown) return;
         Show(lit);
         if (lit && !whispered && HorrorAudio.Instance)

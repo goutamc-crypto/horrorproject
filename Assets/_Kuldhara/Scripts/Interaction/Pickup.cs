@@ -1,18 +1,20 @@
 using UnityEngine;
 
 // Something Aarav picks up: a key (opens a Door with the same id), a note/manuscript page (goes to the journal),
-// a battery (refills the flashlight) or a story item (only fires onInteract).
+// a battery (refills the flashlight), a recording (plays its clip with the transcript as subtitle, saved to the journal)
+// or a story item (only fires onInteract).
 public class Pickup : Interactable
 {
-    public enum Kind { Key, Note, Battery, Item }
+    public enum Kind { Key, Note, Battery, Item, Recording }
 
     [SerializeField] private Kind kind = Kind.Note;
     [SerializeField] private string id;
     [SerializeField] private string title = "Note";
     [SerializeField, TextArea(2, 6)] private string text;
     [SerializeField] private float batterySeconds = 90f;
+    [SerializeField] private AudioClip clip; // Recording only
 
-    public override string Prompt => "Pick up";
+    public override string Prompt => kind == Kind.Recording ? "Play recording" : "Pick up";
 
     protected override void Interact()
     {
@@ -28,6 +30,11 @@ public class Pickup : Interactable
             case Kind.Battery:
                 if (TorchController.Instance) TorchController.Instance.AddBattery(batterySeconds);
                 if (gm) gm.Toast("Batteries. The flashlight steadies.");
+                break;
+            case Kind.Recording:
+                // shortcut: transcript shown as one toast for the clip length; proper timed subtitles come with M1 slice 3.
+                if (clip && HorrorAudio.Instance) HorrorAudio.Instance.Play2D(clip, 1f);
+                if (gm) { gm.AddNote(title, text); gm.Toast("<i>" + text + "</i>", clip ? clip.length : 7f); }
                 break;
             case Kind.Item:
                 if (gm && !string.IsNullOrEmpty(text)) gm.Toast(text, 5f);

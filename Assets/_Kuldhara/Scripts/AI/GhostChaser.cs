@@ -22,9 +22,9 @@ public class GhostChaser : MonoBehaviour
     [SerializeField] private Vector2 hiddenTime = new Vector2(25f, 55f);
     [SerializeField] private float attackTime = 1.1f;
 
-    [Header("Diya / hiding")]
-    [SerializeField] private float diyaLure = 4f;          // hidden timer runs this much faster while the diya burns
-    [SerializeField] private float diyaDetectScale = 1.6f; // she spots a lit diya from further away
+    [Header("Camera / hiding")]
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("diyaLure")] private float recordLure = 4f;          // hidden timer runs this much faster while Aarav films
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("diyaDetectScale")] private float recordDetectScale = 1.6f; // the record light carries further in the dark
     [SerializeField] private float loseDistance = 10f;     // hide while she is further than this and the chase breaks off
 
     private State state;
@@ -104,7 +104,7 @@ public class GhostChaser : MonoBehaviour
         switch (state)
         {
             case State.Hidden:
-                timer -= Time.deltaTime * (TorchController.DiyaLit ? diyaLure : 1f);
+                timer -= Time.deltaTime * (CameraViewfinder.Raised ? recordLure : 1f);
                 if (timer <= 0f) Appear();
                 break;
 
@@ -215,7 +215,7 @@ public class GhostChaser : MonoBehaviour
 
     private bool Detect()
     {
-        float range = detectRange * (TorchController.DiyaLit ? diyaDetectScale : 1f);
+        float range = detectRange * (CameraViewfinder.Raised ? recordDetectScale : 1f);
         if (PlayerHidden || Flat(target.position - transform.position).magnitude > range || !HasLineOfSight(transform.position)) return false;
         state = State.Notice;
         timer = 1f;
