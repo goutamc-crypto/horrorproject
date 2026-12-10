@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Vector
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                   "Assets", "MAIN GAME", "3D models", "Flashlight")
+                   "Assets", "_Kuldhara", "Art", "Props", "Flashlight")
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 

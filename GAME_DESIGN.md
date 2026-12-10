@@ -1,7 +1,7 @@
 # Kuldhara: The Last Silence - Horror Game (Unity, Mobile-first + PC)
 
 First-person horror game based on the real abandoned village of Kuldhara, Jaisalmer (Rajasthan).
-Main scene: `Assets/MAIN GAME/Scenes/GameScene.unity`.
+Main scene: `Assets/_Kuldhara/Scenes/GameScene.unity`.
 
 ## Status legend
 
@@ -201,6 +201,17 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 | 4 | Sukha Kuan | Baori water-channel puzzle (Baori diya already placed, inactive) |
 | 5 | Shraap | Final chase, 3 endings + secret ending (84 hidden diyas) |
 
+## Project layout (restructured 2026-12-10)
+
+```
+Assets/_Kuldhara/        the game: Art/{Characters,Props,Environment,Shaders,Textures}, Animation/Mixamo, Audio/{Music,Ambience,SFX},
+                         Scenes (MainMenu = build 0, GameScene = 1), Scripts/{Core,Player,AI,Interaction,UI}, Editor (builders), UI, Generated
+Assets/_Kuldhara/_Legacy old/unused own assets (brick walls, DrunkMen, car scene, old textures/materials): check, then delete
+Assets/ThirdParty/       packs the game uses: Layer Lab (UI shapes/icons), DesertPack (skull), nTools (PrefabPainter)
+Assets/ThirdParty/_Unused  packs no scene uses (~3 GB: Mixamo rest, Pizza&Games, Desert Buildings, cars, skies...): delete after a check
+Assets/Settings, Assets/TextMesh Pro, InputSystem_Actions  stay at the root (URP / TMP / Input System expect them)
+```
+
 ## Map (real Kuldhara layout)
 
 Walled rectangle running north-south, with 3 parallel streets and cross lanes. The temple stands in the middle, the
@@ -209,7 +220,7 @@ walls: the baori to the east, the cursed well to the west, and the dry Kakni riv
 All layout constants sit at the top of `Editor/KuldharaLevelBuilder.cs`.
 Rebuild: **Tools > Kuldhara > Build Level**, then **Bake Map Texture**, then **Bake Occlusion**, then **Check Navigation**.
 
-## Code (`Assets/MAIN GAME/Scripts`)
+## Code (`Assets/_Kuldhara/Scripts`)
 
 | Script | Job |
 |--------|-----|
@@ -310,6 +321,6 @@ Generated OBJs come in at about 1.5M triangles each. Two scripts in `Tools/Blend
 `optimize.py` (decimate, URP textures, FBX) and `rig.py` (auto humanoid rig). Usage is in each file's first line. Blender-exported meshes are Z-up, so the prefab root needs
 **+90 X** rotation (`UprightWell` in the builder does this for the well).
 
-1. Import into `Assets/MAIN GAME/3D models/<Name>/` and set scale so one unit equals one metre.
+1. Import into `Assets/_Kuldhara/Art/<Characters|Props|Environment>/<Name>/` and set scale so one unit equals one metre.
 2. Tell Claude the file name. The builder's `P("<Name>", ...)` and `PF(path, ...)` calls pick up the new model,
    then run **Build Level** again.

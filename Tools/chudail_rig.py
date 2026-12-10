@@ -1,10 +1,10 @@
-# Rigs Sketchfab GhostWoman (static A-pose) into Assets/MAIN GAME/3D models/Chudail/Chudail.fbx (T-pose, Humanoid-ready).
+# Rigs Sketchfab GhostWoman (static A-pose) into Assets/_Kuldhara/Art/Characters/Chudail/Chudail.fbx (T-pose, Humanoid-ready).
 # blender -b --python Tools/chudail_rig.py
 import bpy
 from mathutils import Vector, Matrix
-ROOT = r"D:\Goutam\UnityProjects\Horror project\Assets\MAIN GAME\3D models"
+ROOT = r"D:\Goutam\UnityProjects\Horror project\Assets\_Kuldhara\Art"
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=ROOT + r"\Sketchfab\GhostWoman\GhostWoman.fbx")
+bpy.ops.import_scene.fbx(filepath=ROOT + r"\Props\Sketchfab\GhostWoman\GhostWoman.fbx")
 ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]
 ob.name = "Chudail"
 bpy.context.view_layer.objects.active = ob
@@ -102,8 +102,8 @@ bpy.ops.object.mode_set(mode='OBJECT')
 ob.modifiers.new("Armature", 'ARMATURE').object = arm
 
 import os
-os.makedirs(ROOT + r"\Chudail", exist_ok=True)
+os.makedirs(ROOT + r"\Characters\Chudail", exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.fbx(filepath=ROOT + r"\Chudail\Chudail.fbx", use_selection=True, add_leaf_bones=False, bake_anim=False,
+bpy.ops.export_scene.fbx(filepath=ROOT + r"\Characters\Chudail\Chudail.fbx", use_selection=True, add_leaf_bones=False, bake_anim=False,
     apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', path_mode='AUTO')
 print("RIG_DONE tris", sum(len(p.vertices) - 2 for p in ob.data.polygons), "verts", len(ob.data.vertices), "maxgroups", max(len(v.groups) for v in ob.data.vertices))

@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Vector, noise
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, "..", "..", "Assets", "MAIN GAME", "3D models", "HorrorProps")
+OUT = os.path.join(ROOT, "..", "..", "Assets", "_Kuldhara", "Art", "Props", "HorrorProps")
 os.makedirs(OUT, exist_ok=True)
 BARK, WOOD, STONE, LEAF = 0, 1, 2, 3
 REGION = {BARK: (0, .5), WOOD: (.5, .5), STONE: (0, 0), LEAF: (.5, 0)}  # atlas quadrant origin

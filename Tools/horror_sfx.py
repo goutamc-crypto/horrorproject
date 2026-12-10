@@ -1,10 +1,10 @@
-# Synthesizes every horror sound into Assets/MAIN GAME/Sounds/Horror (free, no external services).
+# Synthesizes every horror sound into Assets/_Kuldhara/Audio/SFX (free, no external services).
 # blender -b --python Tools/horror_sfx.py   (Blender's Python ships with numpy)
 import os, wave
 import numpy as np
 
 SR = 22050
-OUT = r"D:\Goutam\UnityProjects\Horror project\Assets\MAIN GAME\Sounds\Horror"
+OUT = r"D:\Goutam\UnityProjects\Horror project\Assets\_Kuldhara\Audio\SFX"  # amb_* loops were moved by hand to Audio\Ambience
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(13)
 
