@@ -13,6 +13,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private MobileJoystick movementJoystick;
     [SerializeField] private MobileButton sprintButton;
     [SerializeField] private MobileButton jumpButton;
+    [SerializeField] private MobileButton crouchButton;
     [SerializeField] private RectTransform[] lookBlockers;
 
     [Header("Movement")]
@@ -38,6 +39,12 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float bobAmount = 0.02f;
     [SerializeField] private float stepLength = 1.1f;
 
+    [Header("Crouch / crawl")]
+    [SerializeField] private float crouchHeight = 0.9f;    // crawl tunnels must be taller than this
+    [SerializeField] private float crouchEyeHeight = 0.7f;
+    [SerializeField] private float crouchSpeed = 1.3f;
+    [SerializeField] private float crouchTransition = 6f; // height units per second
+
     [Header("Editor Testing")]
     [SerializeField] private bool keyboardAndMouse = true;
 
@@ -52,6 +59,8 @@ public class PlayerController : MonoBehaviour
     public bool IsMoving => bobWeight > 0.5f;
     public int FootPlants => Mathf.FloorToInt(bobPhase / Mathf.PI - 0.75f); // ticks when the bob reaches its lowest point
     public Vector2 MoveInput { get; private set; }
+    public bool IsHidden { get; set; } // set by HidingSpot
+    public bool IsCrouched { get; private set; }
 
     private CharacterController controller;
     private Vector3 planarVelocity;
@@ -66,6 +75,7 @@ public class PlayerController : MonoBehaviour
     private bool mouseLookStartedAwayFromUi;
     private float bobPhase;
     private float bobWeight;
+    private float standHeight, standCenterY, currentEye;
 
     private void Reset()
     {
@@ -76,6 +86,9 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        standHeight = controller.height;
+        standCenterY = controller.center.y;
+        currentEye = eyeHeight;
 
         if (playerCamera == null)
         {
@@ -139,13 +152,14 @@ public class PlayerController : MonoBehaviour
 
     private void MovePlayer()
     {
-        bool wantsSprint = IsSprintHeld() && !exhausted;
+        UpdateCrouch();
+        bool wantsSprint = IsSprintHeld() && !exhausted && !IsCrouched;
         float moveAmount = Mathf.Clamp01(MoveInput.magnitude);
         bool draining = wantsSprint && moveAmount > 0.1f;
         stamina = Mathf.Clamp(stamina + (draining ? -1f : staminaRegen) * Time.deltaTime, 0f, maxStamina);
         if (stamina <= 0f) exhausted = true;
         else if (stamina >= maxStamina * 0.3f) exhausted = false;
-        float targetSpeed = (wantsSprint ? sprintSpeed : walkSpeed) * moveAmount;
+        float targetSpeed = (IsCrouched ? crouchSpeed : wantsSprint ? sprintSpeed : walkSpeed) * moveAmount;
 
         Vector3 inputDirection = transform.right * MoveInput.x + transform.forward * MoveInput.y;
         if (inputDirection.sqrMagnitude > 1f)
@@ -183,6 +197,29 @@ public class PlayerController : MonoBehaviour
         planarVelocity = Vector3.ClampMagnitude(actual, planarVelocity.magnitude);
     }
 
+    // Toggle (C / mobile button). Shrinks the capsule from the feet up; standing waits for headroom so a tunnel can't push you through its roof.
+    private void UpdateCrouch()
+    {
+        bool pressed = crouchButton != null && crouchButton.ConsumePressedThisFrame();
+#if ENABLE_INPUT_SYSTEM
+        pressed |= keyboardAndMouse && Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame;
+#endif
+        if (pressed) IsCrouched = !IsCrouched;
+
+        float target = IsCrouched ? crouchHeight : standHeight;
+        if (!IsCrouched && controller.height < standHeight - 0.01f && !HasHeadroom()) target = controller.height;
+        controller.height = Mathf.MoveTowards(controller.height, target, crouchTransition * Time.deltaTime);
+        controller.center = new Vector3(controller.center.x, standCenterY - (standHeight - controller.height) * 0.5f, controller.center.z);
+        currentEye = Mathf.Lerp(crouchEyeHeight, eyeHeight, Mathf.InverseLerp(crouchHeight, standHeight, controller.height));
+    }
+
+    private bool HasHeadroom()
+    {
+        float r = controller.radius * 0.9f;
+        Vector3 start = transform.position + Vector3.up * (controller.height - r);
+        return !Physics.SphereCast(start, r, Vector3.up, out _, standHeight - controller.height + 0.05f, ~0, QueryTriggerInteraction.Ignore);
+    }
+
     // Phase follows distance walked, so step rhythm matches speed at any frame rate.
     private void UpdateHeadBob()
     {
@@ -196,7 +233,7 @@ public class PlayerController : MonoBehaviour
         bobPhase += speed / (stepLength * (1f + 0.45f * Speed01)) * Mathf.PI * Time.deltaTime; // sprinting lengthens the stride
         float lift = Mathf.Sin(bobPhase * 2f) * bobAmount * bobWeight;
         float sway = Mathf.Cos(bobPhase) * bobAmount * 0.5f * bobWeight;
-        cameraRoot.localPosition = new Vector3(sway, eyeHeight + lift, 0f);
+        cameraRoot.localPosition = new Vector3(sway, currentEye + lift, 0f);
     }
 
     private bool IsSprintHeld()

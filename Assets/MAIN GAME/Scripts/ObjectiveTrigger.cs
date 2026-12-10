@@ -1,11 +1,12 @@
 using UnityEngine;
 
-// Relic: picked up on touch, bobs while waiting. Shrine: ends the game once all relics are collected.
+// Diya (relic): lit on touch, bobs while waiting; its story line goes to the toast and journal. Shrine: ends the chapter once all are lit.
 [RequireComponent(typeof(Collider))]
 public class ObjectiveTrigger : MonoBehaviour
 {
     [SerializeField] private bool isShrine;
     [SerializeField] private Transform visual;
+    [SerializeField, TextArea] private string story;
 
     private Vector3 basePos;
 
@@ -26,7 +27,7 @@ public class ObjectiveTrigger : MonoBehaviour
     {
         if (!other.CompareTag("Player")) return;
         if (isShrine) { GameManager.Instance.ReachShrine(); return; }
-        GameManager.Instance.CollectRelic(transform.position);
+        GameManager.Instance.CollectRelic(transform.position, story);
         gameObject.SetActive(false);
     }
 }

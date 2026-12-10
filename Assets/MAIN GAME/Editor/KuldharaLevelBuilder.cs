@@ -14,27 +14,28 @@ public static class KuldharaLevelBuilder
     const string SkDir = "Assets/MAIN GAME/3D models/Sketchfab/";
     const string DataDir = "Assets/MAIN GAME/Terrain/Kuldhara/";
     const string MapPng = "Assets/MAIN GAME/UI/Kuldhara/MapBake.png";
+    const string WellPrefab = "Assets/MAIN GAME/3D models/RajasthaniWell/RajasthaniWell.prefab"; // has its own MeshCollider
     const float HaveliYaw = 180f;
     static readonly Vector3 C = new Vector3(430, 0, 355); // MapUI covers C +/- 200m
-    static readonly Vector2 Baori = new Vector2(85, 38), Shop = new Vector2(58, -48), Cursed = new Vector2(-100, -70), TempleAt = new Vector2(-100, 60);
+    // Real Kuldhara: a walled rectangle stretched north-south, three long parallel streets cut by narrow cross lanes,
+    // the temple in the middle, the dry Kakni riverbed to the west.
+    static readonly Vector2 Baori = new Vector2(82, 20), Shop = new Vector2(28, -30), Cursed = new Vector2(-80, -40), TempleAt = new Vector2(0, 0), SquareAt = new Vector2(0, -62);
+    const float RiverX = -112;
 
     static readonly Vector2[][] Lanes =
     {
-        new[] { V(0, -165), V(0, -92), V(0, -60), V(0, -18) },
-        new[] { V(0, 25), V(-4, 55), V(0, 86) },
-        new[] { V(-18, 12), V(-50, 28), V(-82, 42) },
-        new[] { V(18, 8), V(60, 2), V(85, 10) },
-        new[] { V(0, -70), V(30, -62), V(58, -48), V(88, -20), V(85, 10) },
-        new[] { V(-8, -70), V(-40, -45), V(-60, -5), V(-50, 28) },
-        new[] { V(-4, 55), V(40, 62), V(75, 68) },
-        new[] { V(-4, 55), V(-45, 62), V(-70, 78) },
-        new[] { V(-60, -5), V(-73, -38), V(-88, -58) },
-        new[] { V(0, -112), V(-35, -113), V(-85, -85) },
+        new[] { V(0, -165), V(0, -92), V(0, 86) },  // main street: gate to haveli
+        new[] { V(-28, -80), V(-28, 80) },          // west street
+        new[] { V(28, -80), V(28, 80) },            // east street
+        new[] { V(-28, -80), V(28, -80) },
+        new[] { V(-72, -40), V(28, -40) },          // runs out through the west wall to the cursed well
+        new[] { V(-28, 30), V(58, 26) },            // runs out through the east wall to the baori
+        new[] { V(-28, 65), V(28, 65) },
     };
-    static readonly Vector2[] WestWall = { V(-10, -92), V(-60, -68), V(-100, -25), V(-125, 5), V(-135, 40) };
-    static readonly Vector2[] EastWall = { V(10, -92), V(70, -88), V(128, -60), V(128, -5), V(125, 60), V(95, 80) };
-    static readonly Vector2[] CursedWall = { V(-125, -40), V(-118, -92), V(-50, -112) };
-    static readonly Vector2[] Village = { V(-8, -92), V(-60, -68), V(-100, -25), V(-125, 5), V(-135, 40), V(-120, 90), V(90, 90), V(125, 60), V(128, -5), V(128, -60), V(70, -88), V(8, -92) };
+    static readonly Vector2[] WestWall = { V(-8, -92), V(-50, -92), V(-50, 92), V(-46, 94) };
+    static readonly Vector2[] EastWall = { V(8, -92), V(50, -92), V(50, 92), V(46, 94) };
+    static readonly Vector2[] CursedWall = { V(-62, -14), V(-100, -16), V(-104, -64), V(-62, -66) };
+    static readonly Vector2[] Village = { V(-50, -92), V(-50, 94), V(50, 94), V(50, -92) };
 
     static System.Random rng;
     static Transform root;
@@ -104,6 +105,9 @@ public static class KuldharaLevelBuilder
 
     static GameObject P(string kit, Transform parent, Vector3 pos, float yaw = 0, Vector3? scale = null, bool col = true, float cull = 0)
         => PF(KitDir + kit + ".fbx", parent, pos, yaw, scale, col, cull);
+
+    // PF keeps only yaw; the Blender-exported well needs its +90 X back to stand up.
+    static GameObject UprightWell(GameObject g) { g.transform.localRotation *= Quaternion.Euler(90, 0, 0); return g; }
 
     static GameObject PF(string path, Transform parent, Vector3 pos, float yaw, Vector3? scale, bool col, float cull)
     {
@@ -229,7 +233,7 @@ public static class KuldharaLevelBuilder
     }
 
     static bool InZone(Vector2 p) =>
-        Vector2.Distance(p, V(0, 5)) < 27 || Vector2.Distance(p, TempleAt) < 21 || Vector2.Distance(p, Shop) < 13 ||
+        Vector2.Distance(p, SquareAt) < 27 || Vector2.Distance(p, TempleAt) < 21 || Vector2.Distance(p, Shop) < 13 ||
         (Mathf.Abs(p.x - Baori.x) < 31 && Mathf.Abs(p.y - Baori.y) < 31) || (Mathf.Abs(p.x) < 52 && p.y > 84);
 
     static bool CanBuild(Vector2 p, float yaw)
@@ -248,11 +252,14 @@ public static class KuldharaLevelBuilder
     // ---------- terrain ----------
     static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
 
+    static float RiverDist(float x, float z) => Mathf.Abs(x - RiverX - Mathf.Sin(z * 0.025f) * 9f);
+
     static float Height(float x, float z)
     {
         if (Mathf.Abs(x - Baori.x) < 24.4f && Mathf.Abs(z - Baori.y) < 24.4f) return -5.2f;
         float r = Mathf.Sqrt(x * x + z * z);
         float h = (Mathf.PerlinNoise(x * 0.07f + 50, z * 0.07f + 50) - 0.5f) * 0.25f;
+        h -= 2.5f * (1 - Smooth(6f, 14f, RiverDist(x, z))); // dry Kakni riverbed
         h += Smooth(135, 160, r) * Mathf.PerlinNoise(x * 0.012f + 9, z * 0.012f + 3) * 4f;
         // The ridge passes the controller's 45 degree slope limit near r=168: it is the map boundary.
         h += Smooth(165, 192, r) * (40f + Mathf.PerlinNoise(x * 0.03f + 20, z * 0.03f) * 10f);
@@ -333,10 +340,10 @@ public static class KuldharaLevelBuilder
                 float n = Mathf.PerlinNoise(x * 0.09f, z * 0.09f) * 2.2f;
                 float lane = LaneDist(p);
                 float path = 1 - Smooth(2.4f, 4.6f, lane + n);
-                path = Mathf.Max(path, 1 - Smooth(19f, 23f, Vector2.Distance(p, V(0, 5)) + n));
+                path = Mathf.Max(path, 1 - Smooth(19f, 23f, Vector2.Distance(p, SquareAt) + n));
                 float cursed = (1 - Smooth(22f, 34f, Vector2.Distance(p, Cursed) + n * 2f)) * (1 - path);
                 float slope = data.GetSteepness(xi / (ar - 1f), zi / (ar - 1f));
-                float rock = Mathf.Max(Smooth(26f, 40f, slope), Smooth(170f, 180f, p.magnitude)) * (1 - path);
+                float rock = Mathf.Max(Mathf.Max(Smooth(26f, 40f, slope), Smooth(170f, 180f, p.magnitude)), 1 - Smooth(5f, 9f, RiverDist(x, z) + n)) * (1 - path);
                 float sand = Mathf.Max(0, 1 - path - cursed - rock);
                 float sum = sand + path + cursed + rock;
                 map[zi, xi, 0] = sand / sum; map[zi, xi, 1] = path / sum; map[zi, xi, 2] = rock / sum; map[zi, xi, 3] = cursed / sum;
@@ -408,16 +415,16 @@ public static class KuldharaLevelBuilder
     {
         foreach (var x in new[] { -2.05f, 2.05f })
             foreach (var z in new[] { -2.05f, 2.05f })
-                P("Kit_Platform_4m", p, new Vector3(x, 0, 5 + z));
-        Seat(PF(SkDir + "OldWell/OldWell.fbx", p, Vector3.zero, 0, Vector3.one * 1.8f, true, 0.02f), V(0, 5), 0.6f);
+                P("Kit_Platform_4m", p, new Vector3(SquareAt.x + x, 0, SquareAt.y + z));
+        Seat(UprightWell(PF(WellPrefab, p, Vector3.zero, 0, Vector3.one * 1.0f, false, 0.02f)), SquareAt, 0.6f);
         for (int i = 0; i < 12; i++)
         {
             if (i == 3 || i == 6 || i == 9 || i == 0) continue; // openings on the four lanes
             float a = i * 30f * Mathf.Deg2Rad;
-            P("Kit_Pillar_Carved", p, new Vector3(Mathf.Sin(a) * 17, 0, 5 + Mathf.Cos(a) * 17), i * 30f, null, true, 0.02f);
+            P("Kit_Pillar_Carved", p, new Vector3(SquareAt.x + Mathf.Sin(a) * 17, 0, SquareAt.y + Mathf.Cos(a) * 17), i * 30f, null, true, 0.02f);
         }
         for (int i = 0; i < 6; i++)
-            P("Kit_Rubble_Pile", p, new Vector3(F(-14, 14), 0, 5 + F(-14, 14)), F(0, 360), Vector3.one * F(0.7f, 1.3f), false, 0.02f);
+            P("Kit_Rubble_Pile", p, new Vector3(SquareAt.x + F(-14, 14), 0, SquareAt.y + F(-14, 14)), F(0, 360), Vector3.one * F(0.7f, 1.3f), false, 0.02f);
     }
 
     static void BuildHaveli(Transform p)
@@ -440,7 +447,7 @@ public static class KuldharaLevelBuilder
 
     static void BuildTemple(Transform p)
     {
-        const float yaw = 135;
+        const float yaw = 180; // faces the gate down the main street
         P("Temple", p, new Vector3(TempleAt.x, 0, TempleAt.y), yaw, Vector3.one * 1.8f);
         foreach (var s in new[] { -8f, 8f })
         {
@@ -494,7 +501,7 @@ public static class KuldharaLevelBuilder
     static void BuildShop(Transform p)
     {
         // Stalls line both sides of the bazaar lane, facing it.
-        Vector2 a = V(30, -62), b = V(58, -48), c = V(88, -20);
+        Vector2 a = Shop + V(0, -24), b = Shop, c = Shop + V(0, 22); // bazaar on the east street
         for (int i = 0; i < 7; i++)
         {
             var s = i < 4 ? Vector2.Lerp(a, b, 0.2f + i * 0.26f) : Vector2.Lerp(b, c, (i - 3) * 0.2f);
@@ -506,9 +513,9 @@ public static class KuldharaLevelBuilder
                 Seat(PF(SkDir + "AncientClayPots/AncientClayPots.fbx", p, Vector3.zero, F(0, 360), null, false, 0.03f), pos + n * 1.2f);
             if (i % 2 == 0) P("Kit_Rubble_Pile", p, new Vector3(pos.x + F(-2, 2), 0, pos.y + F(-2, 2)), F(0, 360), Vector3.one * 0.7f, false, 0.03f);
         }
-        foreach (var at in new[] { V(62, -66), V(80, -46) })
+        foreach (var at in new[] { Shop + V(-9, -14), Shop + V(-9, 14) })
         {
-            P("House_Small", p, new Vector3(at.x, 0, at.y), -45, null, true, 0.045f);
+            P("House_Small", p, new Vector3(at.x, 0, at.y), 90, null, true, 0.045f);
             occupied.Add(at);
         }
         occupied.Add(Shop);
@@ -516,7 +523,7 @@ public static class KuldharaLevelBuilder
 
     static void BuildCursedWell(Transform p)
     {
-        Seat(PF(SkDir + "OldWell/OldWell.fbx", p, Vector3.zero, 40, Vector3.one * 2.6f, true, 0.02f), Cursed);
+        Seat(UprightWell(PF(WellPrefab, p, Vector3.zero, 40, Vector3.one * 1.35f, false, 0.02f)), Cursed);
         for (int i = 0; i < 8; i++)
         {
             float a = (i * 45f + F(-14, 14)) * Mathf.Deg2Rad, r = F(11, 22);
@@ -525,7 +532,7 @@ public static class KuldharaLevelBuilder
             var g = Seat(PF(SkDir + "DeadTree/DeadTree.fbx", p, Vector3.zero, F(0, 360), Vector3.one * F(1.1f, 1.7f), false, 0.06f), at);
             g.AddComponent<CapsuleCollider>().height = 4;
         }
-        foreach (var at in new[] { V(-78, -92), V(-112, -56), V(-92, -98) })
+        foreach (var at in new[] { Cursed + V(-14, -18), Cursed + V(-20, 14), Cursed + V(10, 20) })
             P("House_Ruined", p, new Vector3(at.x, 0, at.y), Mathf.Atan2(Cursed.x - at.x, Cursed.y - at.y) * Mathf.Rad2Deg, null, true, 0.045f);
         for (int i = 0; i < 12; i++)
         {
@@ -830,11 +837,11 @@ public static class KuldharaLevelBuilder
         var relics = GameObject.Find("Relics").transform;
         var spots = new (string name, Vector3 at)[]
         {
-            ("Relic_CursedWell", new Vector3(-94, 1.2f, -63)),
-            ("Relic_Shop", new Vector3(66, 1.2f, -42)),
-            ("Relic_Temple", new Vector3(-84, 1.2f, 40)),
-            ("Relic_Baori", new Vector3(93, -2.8f, 26)),
-            ("Relic_Square", new Vector3(11, 1.2f, 16)),
+            ("Relic_CursedWell", new Vector3(Cursed.x + 6, 1.2f, Cursed.y + 7)),
+            ("Relic_Shop", new Vector3(Shop.x + 6, 1.2f, Shop.y + 4)),
+            ("Relic_Temple", new Vector3(TempleAt.x, 1.2f, TempleAt.y - 24)),
+            ("Relic_Baori", new Vector3(Baori.x + 8, -2.8f, Baori.y - 12)),
+            ("Relic_Square", new Vector3(SquareAt.x + 11, 1.2f, SquareAt.y + 11)),
         };
         for (int i = 0; i < spots.Length; i++)
         {
@@ -976,11 +983,11 @@ public static class KuldharaLevelBuilder
         var sick = new Color(0.35f, 0.85f, 0.45f);
         var torch = new Color(1f, 0.5f, 0.18f);
         ZoneLight(p, "Gate_Torch", new Vector3(0, 6, -98), torch, 7f, 18, 5f);
-        ZoneLight(p, "Square_Torch", new Vector3(0, 3.5f, 5), torch, 4f, 16, 5f);
+        ZoneLight(p, "Square_Torch", new Vector3(SquareAt.x, 3.5f, SquareAt.y), torch, 4f, 16, 5f);
         ZoneLight(p, "Haveli_Blood", new Vector3(0, 7, 99), blood, 6f, 24, 1.2f);
-        ZoneLight(p, "Temple_Blood", new Vector3(-86, 4, 44), blood, 5f, 18, 1.5f);
-        ZoneLight(p, "CursedWell_Sick", new Vector3(-100, 3, -70), sick, 5f, 20, 0.8f);
-        ZoneLight(p, "Baori_Sick", new Vector3(85, -2, 38), sick, 4f, 20, 0.8f);
+        ZoneLight(p, "Temple_Blood", new Vector3(TempleAt.x, 4, TempleAt.y - 18), blood, 5f, 18, 1.5f);
+        ZoneLight(p, "CursedWell_Sick", new Vector3(Cursed.x, 3, Cursed.y), sick, 5f, 20, 0.8f);
+        ZoneLight(p, "Baori_Sick", new Vector3(Baori.x, -2, Baori.y), sick, 4f, 20, 0.8f);
     }
 
     static void ZoneLight(Transform p, string name, Vector3 at, Color c, float intensity, float range, float flicker)

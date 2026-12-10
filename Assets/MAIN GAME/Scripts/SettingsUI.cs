@@ -32,7 +32,7 @@ public class SettingsUI : MonoBehaviour
         QualitySettings.SetQualityLevel(quality, true);
         QualitySettings.shadows = shadowsToggle.isOn ? ShadowQuality.All : ShadowQuality.Disable;
         AudioListener.volume = volumeSlider.value;
-        player.LookSensitivityScale = sensitivitySlider.value;
+        if (player) player.LookSensitivityScale = sensitivitySlider.value; // no player in the main menu
         qualityLabel.text = QualitySettings.names[quality];
 
         PlayerPrefs.SetInt("quality", quality);

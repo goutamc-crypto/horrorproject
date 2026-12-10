@@ -22,7 +22,13 @@ public class GhostChaser : MonoBehaviour
     [SerializeField] private Vector2 hiddenTime = new Vector2(25f, 55f);
     [SerializeField] private float attackTime = 1.1f;
 
+    [Header("Diya / hiding")]
+    [SerializeField] private float diyaLure = 4f;          // hidden timer runs this much faster while the diya burns
+    [SerializeField] private float diyaDetectScale = 1.6f; // she spots a lit diya from further away
+    [SerializeField] private float loseDistance = 10f;     // hide while she is further than this and the chase breaks off
+
     private State state;
+    private PlayerController targetPlayer;
     private Transform target, head;
     private Animator anim;
     private Renderer body;
@@ -85,8 +91,11 @@ public class GhostChaser : MonoBehaviour
     {
         gameObject.SetActive(true);
         target = player;
+        targetPlayer = player.GetComponent<PlayerController>();
         cam = Camera.main;
     }
+
+    private bool PlayerHidden => targetPlayer.IsHidden && !(TorchController.Instance && TorchController.Instance.IsOn);
 
     private void Update()
     {
@@ -95,7 +104,7 @@ public class GhostChaser : MonoBehaviour
         switch (state)
         {
             case State.Hidden:
-                timer -= Time.deltaTime;
+                timer -= Time.deltaTime * (TorchController.DiyaLit ? diyaLure : 1f);
                 if (timer <= 0f) Appear();
                 break;
 
@@ -206,7 +215,8 @@ public class GhostChaser : MonoBehaviour
 
     private bool Detect()
     {
-        if (Flat(target.position - transform.position).magnitude > detectRange || !HasLineOfSight(transform.position)) return false;
+        float range = detectRange * (TorchController.DiyaLit ? diyaDetectScale : 1f);
+        if (PlayerHidden || Flat(target.position - transform.position).magnitude > range || !HasLineOfSight(transform.position)) return false;
         state = State.Notice;
         timer = 1f;
         loop.Stop();
@@ -230,13 +240,14 @@ public class GhostChaser : MonoBehaviour
     private void UpdateChase()
     {
         timer -= Time.deltaTime;
-        if (timer <= 0f)
+        Vector3 to = Flat(target.position - transform.position);
+        bool lost = PlayerHidden && to.magnitude > loseDistance;
+        if (timer <= 0f || lost)
         {
+            if (lost) GameManager.Instance.Toast("She lost your trail... stay still.");
             if (stalking) Hide(); else Stop();
             return;
         }
-
-        Vector3 to = Flat(target.position - transform.position);
         if (to.magnitude < catchDistance) { BeginAttack(); return; }
 
         // Lurching pace; peak stays under sprint speed so escaping remains possible.

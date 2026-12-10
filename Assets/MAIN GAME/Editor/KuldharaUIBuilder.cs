@@ -2,27 +2,38 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Events;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-// Rebuilds the whole game UI (_Gameplay/GameUI) from Layer Lab's white sprites, tinted to a Kuldhara sandstone palette,
-// and wires GameManager / MapUI / SettingsUI. Layout groups position stacked content; Check() reports any overlap left.
+// Builds all UI from code, following Kuldhara_The_Last_Silence_UI_UX_Guidelines.md:
+// dark charcoal panels, warm off-white text, ochre accent, text-first buttons, contextual HUD (fades in only when relevant).
+//   Tools/Kuldhara/Build UI        -> GameScene: _Gameplay/GameUI (HUD + pause/settings/objectives/confirm/lose/win) and mobile controls
+//   Tools/Kuldhara/Build Main Menu -> creates Scenes/MainMenu.unity (separate scene, build index 0)
+// Fonts: IBM Plex Sans (UI) and Cinzel (title), both OFL, in UI/Fonts; TMP font assets are generated on first build.
 public static class KuldharaUIBuilder
 {
-    const string LL = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/";
-    const string SP = LL + "Sprites/Components/";
+    const string SP = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/Sprites/Components/";
+    const string FontDir = "Assets/MAIN GAME/UI/Fonts/";
+    const string MenuScenePath = "Assets/MAIN GAME/Scenes/MainMenu.unity", GameScenePath = "Assets/MAIN GAME/Scenes/GameScene.unity";
+    const string MenuBackground = "Assets/MAIN GAME/UI/MenuBackground.png";
 
-    const string SprButton = "Button/Button01_195_White", SprCard = "Frame/BasicFrame_Round20", SprSquare = "Button/Button_Square01_White",
-        SprPopup = "Popup/Popoup01~03_White_Bg", SprPopupTop = "Popup/Popoup01~03_White_Bg_TopBasic", SprCircle = "Button/Button_Circle128_White",
+    // Neutral shapes only (rounded rect, circle, slider parts); all colour comes from the palette below.
+    const string SprCard = "Frame/BasicFrame_Round20", SprCircle = "Button/Button_Circle128_White",
         SprTrack = "Slider/Slider_Basic03_Bg", SprFill = "Slider/Slider_Basic03_Fill_White";
 
-    static readonly Color Parchment = Hex("F4E4C1"), Sand = Hex("DDBE8A"), SandBtn = Hex("FFD99A"), Terracotta = Hex("A8481F"), Maroon = Hex("6B2A1C"),
-        Gold = Hex("F2B84B"), Ink = Hex("3B2314"), Cream = Hex("FFF3DA"), Blood = Hex("B3261E");
-    static readonly Color Dusk = new Color(.28f, .14f, .07f, .5f);
+    static readonly Color Charcoal = Hex("121110"), Raised = Hex("24211E"), OffWhite = Hex("EDE6DA"), Grey = Hex("8E8A84"),
+        Ochre = Hex("B8935A"), Amber = Hex("C9922E"), Crimson = Hex("8A2A22");
+    static readonly Color Dim = new Color(0, 0, 0, .62f);
 
     static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out var c); return c; }
+    static Color A(Color c, float a) { c.a = a; return c; }
 
+    static TMP_FontAsset Body => LoadFont("IBMPlexSans");
+    static TMP_FontAsset Display => LoadFont("Cinzel");
+
+    // ====================================================================== GAME SCENE
     [MenuItem("Tools/Kuldhara/Build UI")]
     public static void Build()
     {
@@ -30,193 +41,305 @@ public static class KuldharaUIBuilder
         var gm = gp.GetComponent<GameManager>();
         var old = gp.transform.Find("GameUI");
         if (old) Object.DestroyImmediate(old.gameObject);
+        var R = NewCanvas("GameUI", gp.transform, 10);
+        var root = R.gameObject;
 
-        var root = new GameObject("GameUI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        root.transform.SetParent(gp.transform);
-        var canvas = root.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 10;
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = .5f;
-        var R = (RectTransform)root.transform;
-
-        // ---------- HUD: quest card top-left, toast top-centre, minimap + buttons top-right ----------
+        // ---------- HUD: everything contextual, centre kept clear ----------
         var hud = Backdrop("HudPanel", R, Color.clear);
-        var quest = Img("QuestCard", hud, SprCard, Parchment);
-        Place(quest.rectTransform, new Vector2(0, 1), new Vector2(40, -40), new Vector2(470, 176));
-        var questTitle = Txt("Title", quest.rectTransform, "The Cursed Relics", 34, Terracotta, TextAlignmentOptions.Left);
-        Stretch(questTitle.rectTransform, 24, 116, 24, 12);
-        var questBody = Txt("Body", quest.rectTransform, "Relics found: 0 / 5", 26, Ink, TextAlignmentOptions.Left);
-        Stretch(questBody.rectTransform, 24, 70, 24, 62);
-        var track = Img("StaminaTrack", quest.rectTransform, SprTrack, Maroon);
-        Stretch(track.rectTransform, 24, 22, 24, 124);
-        track.gameObject.AddComponent<Mask>(); // clips the square-ended fill to the track's rounded corners
-        var stFill = Img("StaminaFill", track.rectTransform, "Slider/Slider_Handle_Fill", Gold);
-        Stretch(stFill.rectTransform, 0, 0, 0, 0);
-        stFill.preserveAspect = false; stFill.type = Image.Type.Filled; stFill.fillMethod = Image.FillMethod.Horizontal; stFill.fillOrigin = 0;
 
-        var toast = Img("Toast", hud, SprCard, Maroon);
-        Place(toast.rectTransform, new Vector2(.5f, 1), new Vector2(0, -40), new Vector2(560, 100));
-        var toastText = Txt("Text", toast.rectTransform, "", 28, Cream, TextAlignmentOptions.Center);
-        Stretch(toastText.rectTransform, 24, 10, 24, 10);
+        var objective = Rect("Objective", hud);
+        Place(objective, new Vector2(0, 1), new Vector2(48, -44), new Vector2(460, 104));
+        var objGroup = Group(objective, 0f);
+        var questTitle = Txt("Label", objective, "OBJECTIVE", 22, Ochre, TextAlignmentOptions.TopLeft);
+        questTitle.characterSpacing = 12;
+        Stretch(questTitle.rectTransform, 0, 64, 0, 0);
+        var questBody = Txt("Body", objective, "", 30, OffWhite, TextAlignmentOptions.TopLeft);
+        Stretch(questBody.rectTransform, 0, 0, 0, 40);
+
+        var toast = Img("Toast", hud, SprCard, A(Charcoal, .72f));
+        Place(toast.rectTransform, new Vector2(.5f, 1), new Vector2(0, -44), new Vector2(760, 92));
+        Group(toast.rectTransform, 0f);
+        var toastText = Txt("Text", toast.rectTransform, "", 28, OffWhite, TextAlignmentOptions.Center);
+        Stretch(toastText.rectTransform, 32, 10, 32, 10);
         toast.gameObject.SetActive(false);
 
-        var mmPlate = Img("Minimap", hud, SprCard, Parchment);
-        Place(mmPlate.rectTransform, new Vector2(1, 1), new Vector2(-40, -40), new Vector2(250, 250));
-        var mmMask = Img("MinimapMask", mmPlate.rectTransform, SprCard, Color.white);
-        Stretch(mmMask.rectTransform, 10, 10, 10, 10);
-        mmMask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-        var mapTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/MAIN GAME/UI/Kuldhara/MapBake.png");
-        var mm = Raw("MinimapMap", mmMask.rectTransform, mapTex);
-        Stretch(mm.rectTransform, 0, 0, 0, 0);
-        var mmArrow = Arrow("MinimapArrow", mmMask.rectTransform, 40);
+        var prompt = Txt("Prompt", hud, "", 30, OffWhite, TextAlignmentOptions.Center);
+        prompt.characterSpacing = 10;
+        Place(prompt.rectTransform, new Vector2(.5f, 0), new Vector2(0, 250), new Vector2(700, 50));
+        var promptGroup = Group(prompt.rectTransform, 0f);
 
-        var hudGrid = Rect("HudButtons", hud);
-        Place(hudGrid, new Vector2(1, 1), new Vector2(-40, -302), new Vector2(250, 212));
-        var grid = hudGrid.gameObject.AddComponent<GridLayoutGroup>();
-        grid.cellSize = new Vector2(119, 100); grid.spacing = new Vector2(12, 12);
-        var hPause = HudBtn("Btn_Pause", hudGrid, "Pictoicon_Control_Pause", "Pause");
-        var hMap = HudBtn("Btn_Map", hudGrid, "Pictoicon_Map_0", "Map");
-        var hJournal = HudBtn("Btn_Journal", hudGrid, "Pictoicon_Book_0", "Journal");
-        var hInv = HudBtn("Btn_Inventory", hudGrid, "Pictoicon_Bag", "Relics");
+        var battery = Rect("Battery", hud);
+        Place(battery, new Vector2(1, 0), new Vector2(-48, 390), new Vector2(220, 36));
+        var batGroup = Group(battery, 0f);
+        var batIcon = Img("Icon", battery, Picto("Pictoicon_Battery_3"), OffWhite);
+        Place(batIcon.rectTransform, new Vector2(0, .5f), Vector2.zero, new Vector2(36, 36));
+        var batFill = ThinBar("Bar", battery, new Vector2(48, 0), new Vector2(-48, 8), OffWhite);
 
-        // ---------- Overlay screens ----------
-        var pause = Backdrop("PausePanel", R, Dusk);
-        var pc = Stack(Panel(pause, new Vector2(600, 570), "Game Paused", Terracotta, Cream));
-        var pResume = TextBtn("Btn_Continue", pc, "Resume", Terracotta, Cream);
-        var pSettings = TextBtn("Btn_Settings", pc, "Settings", SandBtn, Ink);
-        var pRestart = TextBtn("Btn_NewJourney", pc, "Restart", SandBtn, Ink);
-        var pExit = TextBtn("Btn_Exit", pc, "Exit Game", SandBtn, Ink);
+        var stamina = Rect("Stamina", hud);
+        Place(stamina, new Vector2(.5f, 0), new Vector2(0, 40), new Vector2(320, 6));
+        var stGroup = Group(stamina, 0f);
+        var stFill = ThinBar("Bar", stamina, Vector2.zero, Vector2.zero, A(OffWhite, .8f));
 
-        var confirm = Backdrop("ConfirmPanel", R, Dusk);
-        var cc = Panel(confirm, new Vector2(680, 380), "Leave Kuldhara?", Maroon, Cream);
-        var cMsg = Txt("Message", cc, "The spirits will still be here when you return.", 30, Ink, TextAlignmentOptions.Center);
-        Stretch(cMsg.rectTransform, 0, 104, 0, 0);
-        var cBtns = Rect("Buttons", cc);
-        Stretch(cBtns, 0, 0, 0, 0);
-        cBtns.anchorMax = new Vector2(1, 0); cBtns.sizeDelta = new Vector2(0, 88); cBtns.pivot = new Vector2(.5f, 0);
-        var row = cBtns.gameObject.AddComponent<HorizontalLayoutGroup>();
-        row.spacing = 20; row.childForceExpandHeight = row.childControlWidth = row.childControlHeight = true;
-        var no = TextBtn("Btn_No", cBtns, "Stay", SandBtn, Ink);
-        var yes = TextBtn("Btn_Yes", cBtns, "Leave", Terracotta, Cream);
+        var hPause = IconBtn("Btn_Pause", hud, "Pictoicon_Control_Pause", new Vector2(1, 1), new Vector2(-44, -44), 64);
 
-        var settings = Backdrop("SettingsPanel", R, Dusk);
-        var sc = Stack(Panel(settings, new Vector2(820, 570), "Settings", Terracotta, Cream, out var sClose), 16);
-        var gfx = SettingRow(sc, "Graphics");
-        var qPrev = ArrowBtn("Prev", gfx, "Pictoicon_Arrow_Prev", 0);
-        var qNext = ArrowBtn("Next", gfx, "Pictoicon_Arrow_Next", 1);
-        var qualityLabel = Txt("Value", gfx, "", 30, Ink, TextAlignmentOptions.Center);
-        Stretch(qualityLabel.rectTransform, 72, 0, 72, 0);
-        var shadows = MakeToggle(SettingRow(sc, "Shadows"));
-        var volume = MakeSlider(SettingRow(sc, "Volume"), 0f, 1f);
-        var sens = MakeSlider(SettingRow(sc, "Look Speed"), .3f, 2.5f);
+        // ---------- Overlays (paused) ----------
+        var pause = Backdrop("PausePanel", R, Dim);
+        var pc = Stack(Panel(pause, new Vector2(620, 560), "Paused"));
+        var pResume = TextBtn("Btn_Resume", pc, "RESUME");
+        var pObjectives = TextBtn("Btn_Objectives", pc, "OBJECTIVES");
+        var pSettings = TextBtn("Btn_Settings", pc, "SETTINGS");
+        var pMenu = TextBtn("Btn_MainMenu", pc, "MAIN MENU");
 
-        var inv = Backdrop("InventoryPanel", R, Dusk);
-        var ic = Panel(inv, new Vector2(860, 420), "Cursed Relics", Terracotta, Cream, out var iClose);
-        var slotRow = Rect("Slots", ic);
-        Stretch(slotRow, 0, 70, 0, 0);
-        var slotGrid = slotRow.gameObject.AddComponent<GridLayoutGroup>();
-        slotGrid.cellSize = new Vector2(140, 140); slotGrid.spacing = new Vector2(16, 0);
-        slotGrid.childAlignment = TextAnchor.MiddleCenter;
-        var slots = new List<Image>();
-        for (int i = 0; i < 5; i++)
-        {
-            var cell = Img("Slot" + (i + 1), slotRow, SprCard, Sand);
-            var relic = Img("Relic" + (i + 1), cell.rectTransform, Picto("Pictoicon_Rune"), Terracotta);
-            Stretch(relic.rectTransform, 28, 28, 28, 28);
-            slots.Add(relic);
-        }
-        var relicCount = Txt("RelicCount", ic, "0 / 5", 34, Terracotta, TextAlignmentOptions.Center);
-        Stretch(relicCount.rectTransform, 0, 0, 0, 0);
-        relicCount.rectTransform.anchorMax = new Vector2(1, 0); relicCount.rectTransform.pivot = new Vector2(.5f, 0); relicCount.rectTransform.sizeDelta = new Vector2(0, 56);
+        var confirm = Backdrop("ConfirmPanel", R, Dim);
+        var cc = Panel(confirm, new Vector2(720, 400), "Return to main menu?");
+        var cMsg = Txt("Message", cc, "Progress since the last checkpoint will be lost.", 28, Grey, TextAlignmentOptions.Center);
+        Stretch(cMsg.rectTransform, 0, 110, 0, 0);
+        var cRow = ButtonRow(cc);
+        var no = TextBtn("Btn_Stay", cRow, "STAY");
+        var yes = TextBtn("Btn_Leave", cRow, "LEAVE");
 
-        var map = Backdrop("MapPanel", R, Dusk);
-        var mc = Panel(map, new Vector2(800, 880), "Map of Kuldhara", Terracotta, Cream, out var mClose);
-        var mapImg = Raw("MapImage", mc, mapTex);
-        var mr = mapImg.rectTransform;
-        Place(mr, new Vector2(.5f, .5f), Vector2.zero, new Vector2(720, 720));
-        var mPlayer = Arrow("PlayerMarker", mr, 44);
-        var targets = new List<Transform>(); var markers = new List<RectTransform>();
-        foreach (Transform t in gp.transform.Find("Relics")) { targets.Add(t); markers.Add(Marker("Marker_" + t.name, mr, "Pictoicon_Mappin", Blood, 44)); }
-        targets.Add(gp.transform.Find("Shrine_Goal")); markers.Add(Marker("Marker_Shrine", mr, "Pictoicon_Home_0", Gold, 52));
+        var settings = BuildSettings(R, Object.FindFirstObjectByType<PlayerController>(), out var sClose, out var setUI, out var qPrev, out var qNext);
 
-        var journal = Backdrop("JournalPanel", R, Dusk);
-        var jc = Panel(journal, new Vector2(900, 800), "Journal", Terracotta, Cream, out var jClose);
-        var journalText = Txt("Text", jc, "", 30, Ink, TextAlignmentOptions.TopLeft);
+        var journal = Backdrop("JournalPanel", R, Dim);
+        var jc = Panel(journal, new Vector2(960, 820), "Objectives & Notes", out var jClose);
+        var journalText = Txt("Text", jc, "", 28, OffWhite, TextAlignmentOptions.TopLeft);
+        journalText.enableAutoSizing = false;
         Stretch(journalText.rectTransform, 8, 0, 8, 0);
 
-        // ---------- Main menu / win / lose ----------
-        var menu = Backdrop("MenuPanel", R, new Color(Dusk.r, Dusk.g, Dusk.b, .35f));
-        var menuCard = Img("Card", menu, SprPopup, Parchment);
-        Place(menuCard.rectTransform, new Vector2(.28f, .5f), Vector2.zero, new Vector2(620, 660));
-        menuCard.rectTransform.pivot = new Vector2(.5f, .5f);
-        var mList = Rect("Content", menuCard.rectTransform);
-        Stretch(mList, 40, 40, 40, 36);
-        Stack(mList);
-        Le(Txt("Title", mList, "KULDHARA", 92, Terracotta, TextAlignmentOptions.Center).gameObject, 110);
-        Le(Txt("Subtitle", mList, "The Cursed Village of the Thar", 30, Ink, TextAlignmentOptions.Center).gameObject, 56);
-        var bNew = TextBtn("Btn_NewJourney", mList, "New Journey", Terracotta, Cream);
-        var bExplore = TextBtn("Btn_Explore", mList, "Explore", SandBtn, Ink);
-        var bSettings = TextBtn("Btn_Settings", mList, "Settings", SandBtn, Ink);
-        var bExit = TextBtn("Btn_Exit", mList, "Exit Game", SandBtn, Ink);
+        var lose = Backdrop("LosePanel", R, A(Color.black, .8f));
+        var lc = Stack(Panel(lose, new Vector2(700, 470), "Caught", Crimson));
+        var lRetry = TextBtn("Btn_Retry", lc, "RETRY FROM CHECKPOINT");
+        var lMenu = TextBtn("Btn_MainMenu", lc, "MAIN MENU");
 
-        var lose = Backdrop("LosePanel", R, Dusk);
-        var lc = Stack(Panel(lose, new Vector2(720, 570), "Caught", Blood, Cream));
-        Le(Txt("Sub", lc, "The spirit of Kuldhara claims another soul...", 30, Ink, TextAlignmentOptions.Center).gameObject, 80);
-        var lRetry = TextBtn("Btn_Continue", lc, "Retry from Last Relic", Terracotta, Cream);
-        var lRestart = TextBtn("Btn_NewJourney", lc, "Restart", SandBtn, Ink);
-        var lExit = TextBtn("Btn_Exit", lc, "Exit Game", SandBtn, Ink);
+        var win = Backdrop("WinPanel", R, A(Color.black, .8f));
+        var wc = Stack(Panel(win, new Vector2(700, 470), "Chapter Complete"));
+        var wAgain = TextBtn("Btn_PlayAgain", wc, "PLAY AGAIN");
+        var wMenu = TextBtn("Btn_MainMenu", wc, "MAIN MENU");
 
-        var win = Backdrop("WinPanel", R, Dusk);
-        var wc = Stack(Panel(win, new Vector2(720, 470), "Curse Broken", Gold, Ink));
-        Le(Txt("Sub", wc, "Every relic rests at the haveli. Kuldhara sleeps at last.", 30, Ink, TextAlignmentOptions.Center).gameObject, 80);
-        var wRestart = TextBtn("Btn_NewJourney", wc, "Play Again", Terracotta, Cream);
-        var wExit = TextBtn("Btn_Exit", wc, "Exit Game", SandBtn, Ink);
+        // Fade from black on scene start (on the root so it covers the HUD and every panel).
+        var fade = Backdrop("ScreenFade", R, Color.black);
+        var fadeGroup = Group(fade, 1f);
+        fadeGroup.blocksRaycasts = false;
 
         // ---------- Wiring ----------
-        On(bNew, gm.Play); On(bExplore, gm.Explore); On(bExit, gm.AskQuit);
-        On(pResume, gm.Resume); On(pRestart, gm.Restart); On(pExit, gm.AskQuit);
-        On(lRetry, gm.Retry); On(lRestart, gm.Restart); On(lExit, gm.AskQuit);
-        On(wRestart, gm.Restart); On(wExit, gm.AskQuit);
+        On(pResume, gm.Resume); On(pMenu, gm.AskQuit); On(hPause, gm.Pause);
+        On(lRetry, gm.Retry); On(lMenu, gm.MainMenu);
+        On(wAgain, gm.Restart); On(wMenu, gm.MainMenu);
         On(yes, gm.ConfirmQuit); On(no, gm.ClosePanel);
-        On(hPause, gm.Pause);
-        foreach (var b in new[] { sClose, iClose, mClose, jClose }) On(b, gm.ClosePanel);
-        OnOpen(bSettings, gm, settings.gameObject); OnOpen(pSettings, gm, settings.gameObject);
-        OnOpen(hMap, gm, map.gameObject); OnOpen(hJournal, gm, journal.gameObject); OnOpen(hInv, gm, inv.gameObject);
+        foreach (var b in new[] { sClose, jClose }) On(b, gm.ClosePanel);
+        OnOpen(pSettings, gm, settings.gameObject); OnOpen(pObjectives, gm, journal.gameObject);
 
         var mobile = FindInScene<Canvas>("Canvas");
         RestyleMobile(mobile);
 
         var so = new SerializedObject(gm);
-        Set(so, "menuPanel", menu.gameObject); Set(so, "hudPanel", hud.gameObject); Set(so, "pausePanel", pause.gameObject);
+        Set(so, "hudPanel", hud.gameObject); Set(so, "pausePanel", pause.gameObject);
         Set(so, "winPanel", win.gameObject); Set(so, "losePanel", lose.gameObject); Set(so, "confirmPanel", confirm.gameObject);
-        Set(so, "mobileControls", mobile ? mobile.gameObject : null);
-        Set(so, "questTitle", questTitle); Set(so, "questBody", questBody); Set(so, "staminaFill", stFill);
+        Set(so, "mobileControls", mobile ? mobile.gameObject : null); Set(so, "screenFade", fadeGroup);
+        Set(so, "questTitle", questTitle); Set(so, "questBody", questBody);
+        Set(so, "objectiveGroup", objGroup); Set(so, "batteryGroup", batGroup); Set(so, "staminaGroup", stGroup);
+        Set(so, "staminaFill", stFill); Set(so, "batteryFill", batFill);
         Set(so, "toast", toast.gameObject); Set(so, "toastText", toastText);
-        Set(so, "relicCountText", relicCount); Set(so, "journalText", journalText);
-        SetArray(so, "relicSlots", slots.ToArray());
+        Set(so, "relicCountText", null); Set(so, "journalText", journalText);
+        SetArray(so, "relicSlots", new Object[0]);
         so.ApplyModifiedPropertiesWithoutUndo();
+        WirePlayer(mobile, prompt, promptGroup);
 
-        var player = Object.FindObjectOfType<PlayerController>();
-        var mapUI = new SerializedObject(root.AddComponent<MapUI>());
-        Set(mapUI, "player", player.transform); Set(mapUI, "minimap", mm); Set(mapUI, "minimapArrow", mmArrow);
-        Set(mapUI, "mapArea", mr); Set(mapUI, "mapPlayer", mPlayer);
-        SetArray(mapUI, "targets", targets.ToArray()); SetArray(mapUI, "targetMarkers", markers.ToArray());
-        mapUI.ApplyModifiedPropertiesWithoutUndo();
+        foreach (var p in new[] { hud, pause, confirm, settings, journal, lose, win }) p.gameObject.SetActive(false);
+        EditorSceneManager.MarkSceneDirty(gp.scene);
+        Debug.Log("Kuldhara UI built. Layout problems: " + Check());
+    }
 
-        var setUI = root.AddComponent<SettingsUI>();
+    // ====================================================================== MAIN MENU SCENE
+    [MenuItem("Tools/Kuldhara/Build Main Menu")]
+    public static void BuildMainMenu()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var camGo = new GameObject("Menu Camera", typeof(Camera), typeof(AudioListener));
+        var cam = camGo.GetComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
+
+        var es = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem));
+#if ENABLE_INPUT_SYSTEM
+        es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+#else
+        es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+#endif
+
+        var R = NewCanvas("MenuUI", null, 0);
+        var bgTex = AssetDatabase.LoadAssetAtPath<Texture2D>(MenuBackground);
+        var bg = Raw("Background", R, bgTex);
+        Stretch(bg.rectTransform, -60, -40, -60, -40); // overscan so the slow drift never shows an edge
+        bg.color = new Color(.85f, .85f, .85f);
+        var shade = Img("LeftShade", R, null, A(Charcoal, .55f)); // keeps the text readable over any background
+        shade.rectTransform.anchorMin = Vector2.zero; shade.rectTransform.anchorMax = new Vector2(.42f, 1);
+        shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
+
+        var title = Txt("Title", R, "KULDHARA", 132, OffWhite, TextAlignmentOptions.BottomLeft, Display);
+        title.characterSpacing = 8;
+        Place(title.rectTransform, new Vector2(0, 1), new Vector2(120, -150), new Vector2(1000, 170));
+        var subtitle = Txt("Subtitle", R, "THE LAST SILENCE", 30, Ochre, TextAlignmentOptions.TopLeft);
+        subtitle.characterSpacing = 26;
+        Place(subtitle.rectTransform, new Vector2(0, 1), new Vector2(126, -330), new Vector2(900, 50));
+
+        var list = Rect("Menu", R);
+        Place(list, new Vector2(0, 0), new Vector2(110, 150), new Vector2(520, 420));
+        Stack(list, 6);
+        var bContinue = TextBtn("Btn_Continue", list, "CONTINUE", 84, TextAlignmentOptions.Left, false);
+        var bNew = TextBtn("Btn_NewGame", list, "NEW GAME", 84, TextAlignmentOptions.Left, false);
+        var bSettings = TextBtn("Btn_Settings", list, "SETTINGS", 84, TextAlignmentOptions.Left, false);
+        var bQuit = TextBtn("Btn_Quit", list, "QUIT", 84, TextAlignmentOptions.Left, false);
+
+        var confirm = Backdrop("ConfirmNewPanel", R, Dim);
+        var cc = Panel(confirm, new Vector2(760, 400), "Start a new game?");
+        var cMsg = Txt("Message", cc, "Your saved progress will be overwritten.", 28, Grey, TextAlignmentOptions.Center);
+        Stretch(cMsg.rectTransform, 0, 110, 0, 0);
+        var cRow = ButtonRow(cc);
+        var cNo = TextBtn("Btn_Cancel", cRow, "CANCEL");
+        var cYes = TextBtn("Btn_Start", cRow, "START");
+
+        var settings = BuildSettings(R, null, out var sClose, out var setUI, out var qPrev, out var qNext);
+
+        var fade = Backdrop("ScreenFade", R, Color.black);
+        var fadeGroup = Group(fade, 1f);
+
+        var audio = new GameObject("Ambience");
+        foreach (var (clip, vol) in new[] { ("Horror/amb_wind_loop.wav", .55f), ("Horror/amb_drone_loop.wav", .25f) })
+        {
+            var a = audio.AddComponent<AudioSource>();
+            a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/MAIN GAME/Sounds/" + clip);
+            a.loop = true; a.playOnAwake = true; a.volume = vol; a.spatialBlend = 0f;
+        }
+
+        var menu = R.gameObject.AddComponent<MainMenu>();
+        var ms = new SerializedObject(menu);
+        Set(ms, "continueButton", bContinue.gameObject); Set(ms, "settingsPanel", settings.gameObject);
+        Set(ms, "confirmNewPanel", confirm.gameObject); Set(ms, "fade", fadeGroup); Set(ms, "background", bg.rectTransform);
+        ms.ApplyModifiedPropertiesWithoutUndo();
+        On(bContinue, menu.Continue); On(bNew, menu.NewGame); On(bSettings, menu.OpenSettings); On(bQuit, menu.Quit);
+        On(cYes, menu.StartNewGame); On(cNo, menu.CloseConfirm); On(sClose, menu.CloseSettings);
+
+        confirm.gameObject.SetActive(false); settings.gameObject.SetActive(false);
+        EditorSceneManager.SaveScene(scene, MenuScenePath);
+
+        // Menu first, game second.
+        var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(MenuScenePath, true) };
+        foreach (var s in EditorBuildSettings.scenes) if (s.path != MenuScenePath) scenes.Add(s);
+        EditorBuildSettings.scenes = scenes.ToArray();
+        Debug.Log("Main menu built: " + MenuScenePath + " (build index 0)");
+    }
+
+    // ====================================================================== SHARED
+    // Settings panel used by both scenes (SettingsUI saves to PlayerPrefs, so both read the same values).
+    static RectTransform BuildSettings(RectTransform R, PlayerController player, out Button close, out SettingsUI setUI, out Button qPrev, out Button qNext)
+    {
+        var settings = Backdrop("SettingsPanel", R, Dim);
+        var sc = Stack(Panel(settings, new Vector2(860, 600), "Settings", out close), 14);
+        var gfx = SettingRow(sc, "Graphics");
+        qPrev = ArrowBtn("Prev", gfx, "Pictoicon_Arrow_Prev", 0);
+        qNext = ArrowBtn("Next", gfx, "Pictoicon_Arrow_Next", 1);
+        var qualityLabel = Txt("Value", gfx, "", 28, OffWhite, TextAlignmentOptions.Center);
+        Stretch(qualityLabel.rectTransform, 72, 0, 72, 0);
+        var shadows = MakeToggle(SettingRow(sc, "Shadows"));
+        var volume = MakeSlider(SettingRow(sc, "Volume"), 0f, 1f);
+        var sens = MakeSlider(SettingRow(sc, "Look sensitivity"), .3f, 2.5f);
+
+        setUI = settings.gameObject.AddComponent<SettingsUI>();
         var ss = new SerializedObject(setUI);
         Set(ss, "player", player); Set(ss, "qualityLabel", qualityLabel); Set(ss, "shadowsToggle", shadows);
         Set(ss, "volumeSlider", volume); Set(ss, "sensitivitySlider", sens);
         ss.ApplyModifiedPropertiesWithoutUndo();
         UnityEventTools.AddPersistentListener(qPrev.onClick, setUI.PrevQuality);
         UnityEventTools.AddPersistentListener(qNext.onClick, setUI.NextQuality);
+        return settings;
+    }
 
-        foreach (var p in new[] { hud, pause, confirm, settings, inv, map, journal, lose, win }) p.gameObject.SetActive(false);
-        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gp.scene);
-        Debug.Log("Kuldhara UI built. Layout problems: " + Check());
+    // Interaction prompt + contextual Use button + Crouch; the buttons also become look blockers so touching them doesn't turn the view.
+    static void WirePlayer(Canvas mobile, TMP_Text prompt, CanvasGroup promptGroup)
+    {
+        var pc = Object.FindFirstObjectByType<PlayerController>();
+        if (!pc) { Debug.LogError("No PlayerController in scene"); return; }
+        var inter = pc.GetComponent<PlayerInteractor>();
+        if (!inter) inter = pc.gameObject.AddComponent<PlayerInteractor>();
+        var use = mobile ? mobile.transform.Find("Use Btn")?.GetComponent<MobileButton>() : null;
+        var crouch = mobile ? mobile.transform.Find("Crouch Btn")?.GetComponent<MobileButton>() : null;
+
+        var si = new SerializedObject(inter);
+        Set(si, "playerCamera", pc.GetComponentInChildren<Camera>()); Set(si, "promptText", prompt);
+        Set(si, "promptGroup", promptGroup); Set(si, "useButton", use);
+        si.ApplyModifiedPropertiesWithoutUndo();
+
+        var sp = new SerializedObject(pc);
+        Set(sp, "crouchButton", crouch);
+        var blockers = sp.FindProperty("lookBlockers");
+        foreach (var b in new MobileButton[] { use, crouch })
+        {
+            if (!b) continue;
+            bool has = false;
+            for (int i = 0; i < blockers.arraySize; i++) has |= blockers.GetArrayElementAtIndex(i).objectReferenceValue == b.transform;
+            if (has) continue;
+            blockers.arraySize++;
+            blockers.GetArrayElementAtIndex(blockers.arraySize - 1).objectReferenceValue = b.transform;
+        }
+        sp.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Mobile canvas references 640x360, so these numbers read 3x larger on a 1080p screen.
+    // Semi-transparent circles with thin light icons; Jump is hidden (not part of the new story).
+    static void RestyleMobile(Canvas mobile)
+    {
+        if (!mobile) return;
+        foreach (var j in mobile.GetComponentsInChildren<MobileJoystick>(true))
+        {
+            var so = new SerializedObject(j);
+            var bg = so.FindProperty("background").objectReferenceValue as RectTransform;
+            var knob = so.FindProperty("handle").objectReferenceValue as RectTransform;
+            Round(bg, A(OffWhite, .08f));   // faint base: visible on dark ground without covering the view
+            Round(knob, A(OffWhite, .28f));
+            if (knob) knob.sizeDelta = new Vector2(42, 42);
+            so.FindProperty("handleRange").floatValue = 25f; // keeps the knob on the 100-unit base
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+        // Thumb arc: contextual Use sits where the right thumb rests; the four actions fan around it on a quarter circle,
+        // so every button is one short reach away and none sit in a cramped square. 38 units = ~114 px at 1080p (> 48 dp).
+        Vector2 thumb = new Vector2(-64, 62);
+        ActionBtn(mobile, "Use Btn", "Pictoicon_Key", thumb, 50);
+        string[] arc = { "Torch Btn", "Diya Btn", "Crouch Btn", "Sprint Btn" }; // Diya Btn becomes the camera (M1 slice 2)
+        string[] icons = { "Pictoicon_Bulb", "Pictoicon_Camera", "Pictoicon_Arrow_Down", "Pictoicon_Shoes" };
+        for (int i = 0; i < arc.Length; i++)
+        {
+            float a = (98f + 26f * i) * Mathf.Deg2Rad; // 98..176 degrees: up-left of the thumb, clear of the screen edge
+            ActionBtn(mobile, arc[i], icons[i], thumb + 95f * new Vector2(Mathf.Cos(a), Mathf.Sin(a)), 38);
+        }
+        var stick = mobile.GetComponentInChildren<MobileJoystick>(true);
+        if (stick) { var sr = (RectTransform)stick.transform; sr.anchoredPosition = new Vector2(100, 90); sr.sizeDelta = new Vector2(90, 90); }
+        var jump = mobile.transform.Find("Jump Btn");
+        if (jump) jump.gameObject.SetActive(false);
+    }
+
+    static void ActionBtn(Canvas mobile, string name, string icon, Vector2 pos, float size)
+    {
+        var r = mobile.transform.Find(name) as RectTransform;
+        if (!r)
+        {
+            // New buttons are cloned from Jump Btn so they keep its MobileButton + touch setup.
+            var src = mobile.transform.Find("Jump Btn");
+            if (!src) { Debug.LogError("Missing mobile button: " + name); return; }
+            r = (RectTransform)Object.Instantiate(src.gameObject, src.parent).transform;
+            r.name = name;
+            r.gameObject.SetActive(true);
+        }
+        r.anchorMin = r.anchorMax = new Vector2(1, 0);
+        r.pivot = new Vector2(.5f, .5f); r.anchoredPosition = pos; r.sizeDelta = new Vector2(size, size);
+        Round(r, A(OffWhite, .14f)); // light translucent disc reads on night scenes; dark discs vanished
+        var child = r.Find("Image")?.GetComponent<Image>();
+        if (!child) return;
+        child.sprite = Spr(Picto(icon)); child.color = A(OffWhite, .85f); child.preserveAspect = true;
+        child.rectTransform.anchorMin = Vector2.zero; child.rectTransform.anchorMax = Vector2.one;
+        child.rectTransform.offsetMin = child.rectTransform.offsetMax = Vector2.zero;
+        child.rectTransform.sizeDelta = new Vector2(-size * .5f, -size * .5f);
     }
 
     // ---------- Self-check ----------
@@ -266,11 +389,40 @@ public static class KuldharaUIBuilder
         return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
     }
 
-    // ---------- Builders ----------
+    // ====================================================================== BUILDERS
+    static TMP_FontAsset LoadFont(string name)
+    {
+        string path = FontDir + name + " SDF.asset";
+        var fa = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+        if (fa) return fa;
+        var src = AssetDatabase.LoadAssetAtPath<UnityEngine.Font>(FontDir + name + ".ttf");
+        fa = TMP_FontAsset.CreateFontAsset(src); // dynamic atlas: glyphs are added as text needs them
+        AssetDatabase.CreateAsset(fa, path);
+        fa.atlasTextures[0].name = name + " Atlas"; AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
+        fa.material.name = name + " Material"; AssetDatabase.AddObjectToAsset(fa.material, fa);
+        AssetDatabase.SaveAssets();
+        return fa;
+    }
+
+    static RectTransform NewCanvas(string name, Transform parent, int order)
+    {
+        var root = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        if (parent) root.transform.SetParent(parent);
+        var canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = order;
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = .5f;
+        return (RectTransform)root.transform;
+    }
+
     static string Picto(string n) => "Icon_PictoIcons/128/" + n;
 
     static Sprite Spr(string path)
     {
+        if (path == null) return null;
         var s = AssetDatabase.LoadAssetAtPath<Sprite>(SP + path + (path.StartsWith("Icon_PictoIcons") ? ".Png" : ".png"));
         if (!s) Debug.LogError("Missing UI sprite: " + path);
         return s;
@@ -281,6 +433,13 @@ public static class KuldharaUIBuilder
         var r = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         r.SetParent(parent, false);
         return r;
+    }
+
+    static CanvasGroup Group(RectTransform r, float alpha)
+    {
+        var g = r.gameObject.AddComponent<CanvasGroup>();
+        g.alpha = alpha; g.interactable = false; g.blocksRaycasts = false;
+        return g;
     }
 
     // Pivot follows the anchor, so pos is the inset from that screen edge.
@@ -303,7 +462,7 @@ public static class KuldharaUIBuilder
         img.color = color;
         img.raycastTarget = false;
         if (img.sprite && img.sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
-        else img.preserveAspect = true;
+        else img.preserveAspect = img.sprite;
         return img;
     }
 
@@ -325,43 +484,38 @@ public static class KuldharaUIBuilder
         return r;
     }
 
-    // Popup with title bar, returns the empty content area below the bar.
-    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, Color bar, Color titleColor) =>
-        Panel(backdrop, size, title, bar, titleColor, false, out _);
+    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, Color? accent = null) =>
+        Panel(backdrop, size, title, false, out _, accent);
 
-    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, Color bar, Color titleColor, out Button close) =>
-        Panel(backdrop, size, title, bar, titleColor, true, out close);
+    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, out Button close) =>
+        Panel(backdrop, size, title, true, out close, null);
 
-    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, Color bar, Color titleColor, bool closable, out Button close)
+    // Dark panel, display-font title over a thin accent rule; returns the empty content area below it.
+    static RectTransform Panel(RectTransform backdrop, Vector2 size, string title, bool closable, out Button close, Color? accent)
     {
-        const float barH = 96;
-        var p = Img("Panel", backdrop, SprPopup, Parchment);
+        const float head = 104;
+        var p = Img("Panel", backdrop, SprCard, A(Charcoal, .94f));
         Place(p.rectTransform, new Vector2(.5f, .5f), Vector2.zero, size);
-        var top = Img("TitleBar", p.rectTransform, SprPopupTop, bar);
-        top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = Vector2.one; top.rectTransform.pivot = new Vector2(.5f, 1);
-        top.rectTransform.anchoredPosition = Vector2.zero; top.rectTransform.sizeDelta = new Vector2(-6, barH); // sprite is a few px wider than the popup body
-        var t = Txt("Title", top.rectTransform, title, 46, titleColor, TextAlignmentOptions.Center);
-        Stretch(t.rectTransform, 96, 8, 96, 8);
+        var t = Txt("Title", p.rectTransform, title, 42, OffWhite, TextAlignmentOptions.Left, Display);
+        Stretch(t.rectTransform, 44, size.y - head + 14, closable ? 200 : 44, 14);
+        var rule = Img("Rule", p.rectTransform, null, accent ?? Ochre);
+        rule.rectTransform.anchorMin = new Vector2(0, 1); rule.rectTransform.anchorMax = Vector2.one; rule.rectTransform.pivot = new Vector2(.5f, 1);
+        rule.rectTransform.anchoredPosition = new Vector2(0, -head); rule.rectTransform.sizeDelta = new Vector2(-88, 2);
 
         close = null;
         if (closable)
         {
-            var x = Img("Btn_Close", top.rectTransform, SprSquare, Parchment);
-            Place(x.rectTransform, new Vector2(1, .5f), new Vector2(-16, 0), new Vector2(68, 68));
-            x.pixelsPerUnitMultiplier = x.sprite.rect.height / 68f;
-            x.raycastTarget = true;
-            close = x.gameObject.AddComponent<Button>();
-            Tint(close);
-            var icon = Img("Icon", x.rectTransform, Picto("PictoIcon_Close"), Maroon);
-            Stretch(icon.rectTransform, 18, 20, 18, 16);
+            close = TextBtn("Btn_Close", p.rectTransform, "CLOSE", 64, TextAlignmentOptions.Right, false);
+            Object.DestroyImmediate(close.GetComponent<LayoutElement>());
+            Place((RectTransform)close.transform, new Vector2(1, 1), new Vector2(-28, -20), new Vector2(170, 64));
         }
 
         var content = Rect("Content", p.rectTransform);
-        Stretch(content, 36, 32, 36, barH + 24);
+        Stretch(content, 44, 36, 44, head + 28);
         return content;
     }
 
-    static RectTransform Stack(RectTransform r, float spacing = 14)
+    static RectTransform Stack(RectTransform r, float spacing = 12)
     {
         var v = r.gameObject.AddComponent<VerticalLayoutGroup>();
         v.spacing = spacing;
@@ -371,90 +525,102 @@ public static class KuldharaUIBuilder
         return r;
     }
 
+    static RectTransform ButtonRow(RectTransform content)
+    {
+        var row = Rect("Buttons", content);
+        Stretch(row, 0, 0, 0, 0);
+        row.anchorMax = new Vector2(1, 0); row.sizeDelta = new Vector2(0, 84); row.pivot = new Vector2(.5f, 0);
+        var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 20; h.childForceExpandHeight = h.childControlWidth = h.childControlHeight = true;
+        return row;
+    }
+
     static void Le(GameObject go, float height)
     {
         var le = go.AddComponent<LayoutElement>();
         le.preferredHeight = le.minHeight = height;
     }
 
-    static TMP_Text Txt(string name, RectTransform parent, string text, float size, Color color, TextAlignmentOptions align)
+    static TMP_Text Txt(string name, RectTransform parent, string text, float size, Color color, TextAlignmentOptions align, TMP_FontAsset font = null)
     {
         var t = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
         t.rectTransform.SetParent(parent, false);
-        t.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LL + "Fonts/LilitaOne-Regular SDF.asset");
+        t.font = font ? font : Body;
         t.text = text; t.fontSize = size; t.color = color; t.alignment = align; t.raycastTarget = false;
         t.enableAutoSizing = true; t.fontSizeMin = size * .6f; t.fontSizeMax = size;
         return t;
     }
 
-    static void Tint(Button b)
+    // Text-first button: the label is the tinted graphic (off-white -> ochre on press); filled ones get a subtle raised plate.
+    static Button TextBtn(string name, RectTransform parent, string label, float height = 80,
+        TextAlignmentOptions align = TextAlignmentOptions.Center, bool filled = true)
     {
-        var c = b.colors;
-        c.highlightedColor = new Color(1f, .95f, .85f); c.pressedColor = new Color(.8f, .7f, .6f); c.selectedColor = Color.white;
-        b.colors = c;
-    }
-
-    // Layer Lab's main button; the multiplier shrinks its 195px-tall slices to the height we draw it at.
-    static Button TextBtn(string name, RectTransform parent, string label, Color color, Color textColor, float height = 88)
-    {
-        var img = Img(name, parent, SprButton, color);
-        img.pixelsPerUnitMultiplier = img.sprite.rect.height / height;
+        var img = Img(name, parent, SprCard, filled ? A(Raised, .9f) : Color.clear);
         img.raycastTarget = true;
         Le(img.gameObject, height);
         var b = img.gameObject.AddComponent<Button>();
-        Tint(b);
-        var t = Txt("Label", img.rectTransform, label, 36, textColor, TextAlignmentOptions.Center);
-        Stretch(t.rectTransform, 16, 12, 16, 6); // sprite has a darker lip along the bottom edge
+        var t = Txt("Label", img.rectTransform, label, 30, Color.white, align);
+        t.characterSpacing = 8;
+        Stretch(t.rectTransform, 28, 0, 28, 0);
+        b.targetGraphic = t;
+        var c = b.colors;
+        c.normalColor = OffWhite; c.highlightedColor = Color.Lerp(OffWhite, Ochre, .5f); c.pressedColor = Ochre;
+        c.selectedColor = OffWhite; c.disabledColor = Grey; c.fadeDuration = .12f;
+        b.colors = c;
         return b;
     }
 
-    static Button HudBtn(string name, RectTransform parent, string icon, string caption)
+    static Button IconBtn(string name, RectTransform parent, string icon, Vector2 anchor, Vector2 pos, float size)
     {
-        var img = Img(name, parent, SprSquare, Parchment);
+        var img = Img(name, parent, SprCircle, A(Charcoal, .4f));
+        Place(img.rectTransform, anchor, pos, new Vector2(size, size));
         img.raycastTarget = true;
         var b = img.gameObject.AddComponent<Button>();
-        Tint(b);
-        var i = Img("Icon", img.rectTransform, Picto(icon), Terracotta);
-        Stretch(i.rectTransform, 30, 44, 30, 10);
-        var t = Txt("Caption", img.rectTransform, caption, 22, Ink, TextAlignmentOptions.Center);
-        Stretch(t.rectTransform, 6, 12, 6, 60);
+        var i = Img("Icon", img.rectTransform, Picto(icon), A(OffWhite, .85f));
+        Stretch(i.rectTransform, size * .28f, size * .28f, size * .28f, size * .28f);
         return b;
     }
 
     static Button ArrowBtn(string name, RectTransform parent, string icon, float side)
     {
-        var img = Img(name, parent, SprSquare, SandBtn);
-        Place(img.rectTransform, new Vector2(side, .5f), Vector2.zero, new Vector2(60, 60));
-        img.pixelsPerUnitMultiplier = img.sprite.rect.height / 60f;
+        var img = Img(name, parent, SprCircle, Raised);
+        Place(img.rectTransform, new Vector2(side, .5f), Vector2.zero, new Vector2(56, 56));
         img.raycastTarget = true;
         var b = img.gameObject.AddComponent<Button>();
-        Tint(b);
-        var i = Img("Icon", img.rectTransform, Picto(icon), Terracotta);
-        Stretch(i.rectTransform, 14, 16, 14, 12);
+        var i = Img("Icon", img.rectTransform, Picto(icon), OffWhite);
+        Stretch(i.rectTransform, 16, 16, 16, 16);
+        b.targetGraphic = i;
+        var c = b.colors; c.pressedColor = Ochre; b.colors = c;
         return b;
     }
 
-    // Rotated by MapUI, so the pivot must stay centred.
-    static RectTransform Arrow(string name, RectTransform parent, float size)
+    // Thin flat bar (no track art): faint track + filled foreground; returns the fill.
+    static Image ThinBar(string name, RectTransform parent, Vector2 offsetMin, Vector2 offsetMax, Color color)
     {
-        var a = Img(name, parent, Picto("Pictoicon_Arrow_Up"), Blood);
-        Place(a.rectTransform, new Vector2(.5f, .5f), Vector2.zero, new Vector2(size, size));
-        return a.rectTransform;
+        var track = Img(name + "Track", parent, null, A(OffWhite, .18f));
+        track.rectTransform.anchorMin = new Vector2(0, .5f); track.rectTransform.anchorMax = new Vector2(1, .5f);
+        track.rectTransform.offsetMin = new Vector2(offsetMin.x, -Mathf.Max(3, offsetMax.y * .5f));
+        track.rectTransform.offsetMax = new Vector2(offsetMax.x, Mathf.Max(3, offsetMax.y * .5f));
+        var fill = Img(name + "Fill", track.rectTransform, null, color);
+        Stretch(fill.rectTransform, 0, 0, 0, 0);
+        fill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"); // Filled type needs a sprite
+        fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillOrigin = 0;
+        return fill;
     }
 
-    static RectTransform Marker(string name, RectTransform parent, string icon, Color color, float size)
+    static void Round(RectTransform r, Color color)
     {
-        var m = Img(name, parent, Picto(icon), color);
-        Place(m.rectTransform, new Vector2(.5f, .5f), Vector2.zero, new Vector2(size, size));
-        return m.rectTransform;
+        var img = r ? r.GetComponent<Image>() : null;
+        if (!img) return;
+        img.sprite = Spr(SprCircle); img.color = color; img.type = Image.Type.Simple; img.preserveAspect = true;
     }
 
     // One row of a settings list; returns the empty right-hand area for its control.
     static RectTransform SettingRow(RectTransform list, string label)
     {
-        var bg = Img("Row_" + label, list, SprCard, Sand);
+        var bg = Img("Row_" + label, list, SprCard, A(Raised, .6f));
         Le(bg.gameObject, 84);
-        var t = Txt("Label", bg.rectTransform, label, 32, Ink, TextAlignmentOptions.Left);
+        var t = Txt("Label", bg.rectTransform, label, 28, OffWhite, TextAlignmentOptions.Left);
         Stretch(t.rectTransform, 28, 8, 0, 8);
         t.rectTransform.anchorMax = new Vector2(.42f, 1);
         var area = Rect("Control", bg.rectTransform);
@@ -465,10 +631,10 @@ public static class KuldharaUIBuilder
 
     static Toggle MakeToggle(RectTransform area)
     {
-        var bg = Img("Toggle_Shadows", area, "UI_Etc/Toggle02_CheckBox_White_bg", Parchment);
-        Place(bg.rectTransform, new Vector2(1, .5f), Vector2.zero, new Vector2(60, 60));
+        var bg = Img("Toggle", area, "UI_Etc/Toggle02_CheckBox_White_bg", Raised);
+        Place(bg.rectTransform, new Vector2(1, .5f), Vector2.zero, new Vector2(56, 56));
         bg.raycastTarget = true;
-        var check = Img("Check", bg.rectTransform, "UI_Etc/Toggle02_CheckBox_Icon_White", Terracotta);
+        var check = Img("Check", bg.rectTransform, "UI_Etc/Toggle02_CheckBox_Icon_White", Ochre);
         Stretch(check.rectTransform, 10, 10, 10, 10);
         var t = bg.gameObject.AddComponent<Toggle>();
         t.targetGraphic = bg; t.graphic = check; t.isOn = true;
@@ -477,23 +643,23 @@ public static class KuldharaUIBuilder
 
     static Slider MakeSlider(RectTransform area, float min, float max)
     {
-        const float inset = 24; // half the handle, so it stays inside the track at both ends
+        const float inset = 22; // half the handle, so it stays inside the track at both ends
         var root = Rect("Slider", area);
         Stretch(root, 0, 0, 0, 0);
-        var track = Img("Track", root, SprTrack, Maroon);
+        var track = Img("Track", root, SprTrack, Raised);
         track.rectTransform.anchorMin = new Vector2(0, .5f); track.rectTransform.anchorMax = new Vector2(1, .5f);
-        track.rectTransform.sizeDelta = new Vector2(0, 24);
+        track.rectTransform.sizeDelta = new Vector2(0, 12);
         track.raycastTarget = true;
 
         var fillArea = Rect("Fill Area", root);
-        fillArea.anchorMin = new Vector2(0, .5f); fillArea.anchorMax = new Vector2(1, .5f); fillArea.sizeDelta = new Vector2(-inset * 2, 24);
-        var fill = Img("Fill", fillArea, SprFill, Gold);
-        fill.pixelsPerUnitMultiplier = fill.sprite.rect.height / 24f;
+        fillArea.anchorMin = new Vector2(0, .5f); fillArea.anchorMax = new Vector2(1, .5f); fillArea.sizeDelta = new Vector2(-inset * 2, 12);
+        var fill = Img("Fill", fillArea, SprFill, Ochre);
+        fill.pixelsPerUnitMultiplier = fill.sprite.rect.height / 12f;
         fill.rectTransform.sizeDelta = new Vector2(inset * 2, 0);
 
         var handleArea = Rect("Handle Area", root);
         Stretch(handleArea, inset, 0, inset, 0);
-        var handle = Img("Handle", handleArea, SprCircle, Terracotta);
+        var handle = Img("Handle", handleArea, SprCircle, OffWhite);
         handle.rectTransform.sizeDelta = new Vector2(inset * 2, inset * 2);
         handle.raycastTarget = true;
 
@@ -501,47 +667,6 @@ public static class KuldharaUIBuilder
         s.fillRect = fill.rectTransform; s.handleRect = handle.rectTransform; s.targetGraphic = handle;
         s.minValue = min; s.maxValue = max; s.value = 1f;
         return s;
-    }
-
-    // Mobile canvas references 640x360, so these numbers read 3x larger on a 1080p screen.
-    static void RestyleMobile(Canvas mobile)
-    {
-        if (!mobile) return;
-        foreach (var j in mobile.GetComponentsInChildren<MobileJoystick>(true))
-        {
-            var so = new SerializedObject(j);
-            var bg = so.FindProperty("background").objectReferenceValue as RectTransform;
-            var knob = so.FindProperty("handle").objectReferenceValue as RectTransform;
-            Round(bg, new Color(Parchment.r, Parchment.g, Parchment.b, .55f));
-            Round(knob, Terracotta);
-            so.FindProperty("handleRange").floatValue = 25f; // keeps the knob on the 100-unit base
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-        // action buttons on a grid with a clear gap, right-bottom
-        ActionBtn(mobile, "Sprint Btn", "Pictoicon_Shoes", new Vector2(-50, 50));
-        ActionBtn(mobile, "Jump Btn", "Pictoicon_Arrow_Up", new Vector2(-125, 50));
-        ActionBtn(mobile, "Torch Btn", "Pictoicon_Bulb", new Vector2(-50, 125));
-    }
-
-    static void Round(RectTransform r, Color color)
-    {
-        var img = r ? r.GetComponent<Image>() : null;
-        if (!img) return;
-        img.sprite = Spr(SprCircle); img.color = color; img.type = Image.Type.Simple; img.preserveAspect = true;
-    }
-
-    static void ActionBtn(Canvas mobile, string name, string icon, Vector2 pos)
-    {
-        var r = mobile.transform.Find(name) as RectTransform;
-        if (!r) { Debug.LogError("Missing mobile button: " + name); return; }
-        r.pivot = new Vector2(.5f, .5f); r.anchoredPosition = pos; r.sizeDelta = new Vector2(64, 64);
-        Round(r, Parchment);
-        var child = r.Find("Image")?.GetComponent<Image>();
-        if (!child) return;
-        child.sprite = Spr(Picto(icon)); child.color = Terracotta; child.preserveAspect = true;
-        child.rectTransform.anchorMin = Vector2.zero; child.rectTransform.anchorMax = Vector2.one;
-        child.rectTransform.offsetMin = child.rectTransform.offsetMax = Vector2.zero;
-        child.rectTransform.sizeDelta = new Vector2(-28, -28);
     }
 
     // ---------- Wiring helpers ----------

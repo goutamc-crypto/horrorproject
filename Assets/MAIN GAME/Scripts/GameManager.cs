@@ -1,11 +1,15 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Core loop: Menu -> collect relics (each wakes the chaser) -> return to shrine -> Win. Caught -> Lose -> retry from last relic.
-// Overlay panels (pause, settings, inventory, map, journal, quit confirm) pause the game while open.
+// Gameplay flow for GameScene (the main menu lives in its own scene, see MainMenu).
+// Objectives -> chapter end; caught -> Lose -> retry from the last checkpoint.
+// Overlay panels (pause, settings, objectives, quit confirm) pause the game while open.
+// HUD is contextual: objective hint fades after an update, battery/stamina show only when they matter.
+// shortcut: objective content is still Chapter 1 "diya" logic from the old story; replaced when chapters are rebuilt.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
@@ -14,62 +18,89 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GhostChaser chaser;
 
     [Header("Screens")]
-    [SerializeField] private GameObject menuPanel;
     [SerializeField] private GameObject hudPanel, pausePanel, winPanel, losePanel, confirmPanel;
     [SerializeField] private GameObject mobileControls;
+    [SerializeField] private CanvasGroup screenFade;
 
     [Header("HUD")]
     [SerializeField] private TMP_Text questTitle;
     [SerializeField] private TMP_Text questBody;
+    [SerializeField] private CanvasGroup objectiveGroup, batteryGroup, staminaGroup;
     [SerializeField] private Image staminaFill;
+    [SerializeField] private Image batteryFill;
     [SerializeField] private GameObject toast;
     [SerializeField] private TMP_Text toastText;
     [SerializeField] private float toastTime = 3f;
+    [SerializeField] private float objectiveShowTime = 5f;
 
     [Header("Inventory / Journal")]
     [SerializeField] private Image[] relicSlots;
     [SerializeField] private TMP_Text relicCountText, journalText;
 
     private int collected, total;
+    private readonly List<string> stories = new List<string>();
+    private readonly HashSet<string> keys = new HashSet<string>();
     private Vector3 checkpoint;
-    private bool over, exploreMode;
+    private bool over;
     private GameObject overlay, overlayBack;
+    private string lastObjective;
+    private float objectiveTimer, batteryTimer;
+    private Coroutine toastRoutine;
 
     private void Awake() => Instance = this;
 
     private void Start()
     {
-        total = FindObjectsOfType<ObjectiveTrigger>().Length - 1; // all triggers except the shrine
+        total = FindObjectsByType<ObjectiveTrigger>(FindObjectsSortMode.None).Length - 1; // all triggers except the shrine
         checkpoint = player.transform.position;
-        Show(menuPanel);
-        SetPaused(true);
-        RefreshUI();
+        Play();
+        if (screenFade) StartCoroutine(Fade(screenFade, 1f, 0f, 1.5f));
     }
 
     private void Update()
     {
+        float dt = Time.unscaledDeltaTime;
         if (staminaFill) staminaFill.fillAmount = player.Stamina01;
+        Show(staminaGroup, player.Stamina01 < 0.99f, dt);
+
+        var torch = TorchController.Instance;
+        if (torch)
+        {
+            if (batteryFill) batteryFill.fillAmount = torch.Battery01;
+            if (torch.IsOn && Time.time - torch.LastToggleTime < 0.1f) batteryTimer = 3f; // just switched on: show charge briefly
+            batteryTimer -= Time.deltaTime;
+            Show(batteryGroup, torch.IsOn && (batteryTimer > 0f || torch.Battery01 < 0.3f), dt);
+        }
+
+        objectiveTimer -= Time.deltaTime;
+        Show(objectiveGroup, objectiveTimer > 0f, dt);
+
 #if ENABLE_INPUT_SYSTEM
         var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame && !over && !menuPanel.activeSelf)
+        if (kb != null && kb.escapeKey.wasPressedThisFrame && !over)
         {
             if (overlay) ClosePanel(); else Pause();
         }
 #endif
     }
 
-    // ---- Main menu ----
+    private static void Show(CanvasGroup g, bool visible, float dt)
+    {
+        if (g) g.alpha = Mathf.MoveTowards(g.alpha, visible ? 1f : 0f, dt * 2.5f);
+    }
+
+    // ---- Flow ----
     public void Play()
     {
         Show(hudPanel);
         SetPaused(false);
         RefreshUI();
-        if (!exploreMode) chaser.StartStalk(player.transform);
-        Toast(exploreMode ? "Explore Kuldhara freely. Nothing hunts you... tonight." : "Find the " + total + " cursed relics. Don't let it catch you.");
+        chaser.StartStalk(player.transform);
+        if (collected > 0) Toast("Keep moving.");
     }
 
-    public void Explore() { exploreMode = true; Play(); }
     public void Restart() { Time.timeScale = 1f; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+    public void MainMenu() { Time.timeScale = 1f; SceneManager.LoadScene(global::MainMenu.MenuScene); }
 
     // ---- Pause / overlays ----
     public void Pause() { OpenPanel(pausePanel); }
@@ -77,7 +108,7 @@ public class GameManager : MonoBehaviour
 
     public void OpenPanel(GameObject panel)
     {
-        var screen = menuPanel.activeSelf ? menuPanel : winPanel.activeSelf ? winPanel : losePanel.activeSelf ? losePanel : null;
+        var screen = winPanel.activeSelf ? winPanel : losePanel.activeSelf ? losePanel : null;
         overlayBack = overlay != null ? overlay : screen;
         if (overlay) overlay.SetActive(false);
         if (screen) screen.SetActive(false);
@@ -91,35 +122,41 @@ public class GameManager : MonoBehaviour
     {
         var back = overlayBack;
         CloseOverlay();
-        if (back == menuPanel || back == winPanel || back == losePanel) back.SetActive(true);
+        if (back == winPanel || back == losePanel) back.SetActive(true);
         else if (back != null) OpenPanel(back); // e.g. back to pause menu
         else Resume();
     }
 
     public void AskQuit() => OpenPanel(confirmPanel);
-    public void ConfirmQuit()
-    {
-        Application.Quit();
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#endif
-    }
+    public void ConfirmQuit() => MainMenu(); // in-game "leave" goes back to the menu; Quit lives on the main menu
 
     // ---- Objectives ----
-    public void CollectRelic(Vector3 at)
+    public void CollectRelic(Vector3 at, string story)
     {
         collected++;
         checkpoint = at;
+        if (!string.IsNullOrEmpty(story)) stories.Add(story);
         RefreshUI();
-        if (collected >= total) Toast("All relics found! Bring them to the Haunted Haveli.");
-        else Toast(exploreMode ? "Relic " + collected + "/" + total + " found." : "Relic " + collected + "/" + total + "... something woke up. RUN!");
-        if (!exploreMode) chaser.StartChase(player.transform);
+        bool last = collected >= total;
+        if (last) Toast("Something stirs. Run north.", 5f);
+        else Toast(story, 6f);
+        if (last) chaser.StartChase(player.transform);
+    }
+
+    // ---- Inventory: keys open Doors with the same id; notes go to the journal ----
+    public bool HasKey(string id) => keys.Contains(id);
+    public void AddKey(string id) => keys.Add(id);
+
+    public void AddNote(string title, string text)
+    {
+        stories.Add("<b>" + title + "</b>: " + text);
+        RefreshUI();
     }
 
     public void ReachShrine()
     {
         if (over) return;
-        if (collected < total) { Toast("The haveli needs " + (total - collected) + " more relic(s)."); return; }
+        if (collected < total) { Toast("Not yet. " + (total - collected) + " left."); return; }
         End(winPanel);
     }
 
@@ -128,6 +165,7 @@ public class GameManager : MonoBehaviour
     public void Retry()
     {
         over = false;
+        player.IsHidden = false; // teleport skips the hiding spot's exit event
         var cc = player.GetComponent<CharacterController>();
         cc.enabled = false; // CharacterController overrides transform moves while enabled
         player.transform.position = checkpoint + Vector3.up;
@@ -148,16 +186,16 @@ public class GameManager : MonoBehaviour
     private void RefreshUI()
     {
         bool done = collected >= total;
-        questTitle.text = exploreMode && !done ? "Explore Kuldhara" : done ? "Break the Curse" : "The Cursed Relics";
-        questBody.text = done ? "Bring the relics to the Haunted Haveli (north)." : "Relics found: " + collected + " / " + total;
-        for (int i = 0; i < relicSlots.Length; i++) relicSlots[i].enabled = i < collected;
-        relicCountText.text = collected + " / " + total;
-        journalText.text =
-            "<b>The Curse of Kuldhara</b>\n\nThe villagers fled in a single night, leaving five cursed relics behind.\n\n" +
-            "Relics are hidden at the cursed well, the abandoned shop, the ancient temple, the baori and the village square.\n\n" +
-            "Each relic I take wakes the spirit. I must sprint to escape it.\n\n" +
-            "When all " + total + " are found, the Haunted Haveli in the north can end the curse.\n\n" +
-            "<b>Found: " + collected + " / " + total + "</b>";
+        questTitle.text = done ? "NEW OBJECTIVE" : "OBJECTIVE";
+        questBody.text = done ? "Reach the haveli to the north." : "Investigate the village (" + collected + " / " + total + ")";
+        string objective = questTitle.text + questBody.text;
+        if (objective != lastObjective) { lastObjective = objective; objectiveTimer = objectiveShowTime; }
+
+        if (relicSlots != null) for (int i = 0; i < relicSlots.Length; i++) relicSlots[i].enabled = i < collected;
+        if (relicCountText) relicCountText.text = collected + " / " + total;
+        if (journalText)
+            journalText.text = "<b>" + questBody.text + "</b>\n\n" +
+                (stories.Count > 0 ? "- " + string.Join("\n- ", stories) : "Nothing found yet.");
     }
 
     private void SetPaused(bool paused)
@@ -175,20 +213,34 @@ public class GameManager : MonoBehaviour
 
     private void Show(GameObject panel)
     {
-        foreach (var p in new[] { menuPanel, hudPanel, winPanel, losePanel }) p.SetActive(p == panel);
+        foreach (var p in new[] { hudPanel, winPanel, losePanel }) p.SetActive(p == panel);
     }
 
-    private void Toast(string msg)
+    public void Toast(string msg, float seconds = 0f)
     {
-        StopAllCoroutines();
-        StartCoroutine(ToastRoutine(msg));
+        if (string.IsNullOrEmpty(msg)) return;
+        if (toastRoutine != null) StopCoroutine(toastRoutine);
+        toastRoutine = StartCoroutine(ToastRoutine(msg, seconds > 0f ? seconds : toastTime));
     }
 
-    private IEnumerator ToastRoutine(string msg)
+    private IEnumerator ToastRoutine(string msg, float seconds)
     {
         toastText.text = msg;
         toast.SetActive(true);
-        yield return new WaitForSecondsRealtime(toastTime);
+        var g = toast.GetComponent<CanvasGroup>();
+        if (g) yield return Fade(g, g.alpha, 1f, 0.25f);
+        yield return new WaitForSecondsRealtime(seconds);
+        if (g) yield return Fade(g, 1f, 0f, 0.6f);
         toast.SetActive(false);
+    }
+
+    private static IEnumerator Fade(CanvasGroup g, float from, float to, float seconds)
+    {
+        for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / seconds)
+        {
+            g.alpha = Mathf.Lerp(from, to, t);
+            yield return null;
+        }
+        g.alpha = to;
     }
 }
