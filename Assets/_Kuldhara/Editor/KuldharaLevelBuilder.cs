@@ -80,6 +80,8 @@ public static class KuldharaLevelBuilder
         BuildScatter(Group("Rocks_Rubble"));
         BuildDressing(Group("HorrorDressing"));
         BuildPrologue();
+        BuildOutskirts();
+        PaintAlpha(root.Find("Kuldhara_Terrain").GetComponent<Terrain>().terrainData);
         MoveGameplay();
         SetLighting();
         SetStaticFlags();
@@ -268,7 +270,25 @@ public static class KuldharaLevelBuilder
 
     static float RiverDist(float x, float z) => Mathf.Abs(x - RiverX - Mathf.Sin(z * 0.025f) * 9f);
 
+    // Flat inside the walls and along the road; gentle dunes outside; low irregular rocky hills at the rim (nothing mountain-sized).
     static float Height(float x, float z)
+    {
+        if (Mathf.Abs(x - Baori.x) < 24.4f && Mathf.Abs(z - Baori.y) < 24.4f) return -5.2f;
+        float r = Mathf.Sqrt(x * x + z * z);
+        float h = (Mathf.PerlinNoise(x * 0.07f + 50, z * 0.07f + 50) - 0.5f) * 0.25f;
+        h -= 2.5f * (1 - Smooth(6f, 14f, RiverDist(x, z))); // dry Kakni riverbed
+        float dx = Mathf.Max(Mathf.Abs(x) - 50f, 0), dz = z < -92f ? -92f - z : Mathf.Max(z - 94f, 0);
+        float w = Smooth(8f, 45f, Mathf.Sqrt(dx * dx + dz * dz));
+        if (z < -92f) w *= Smooth(4f, 18f, Mathf.Abs(x)); // the approach road stays level
+        h += w * ((Mathf.PerlinNoise(x * 0.02f + 70, z * 0.02f + 11) - 0.5f) * 2.6f + (Mathf.PerlinNoise(x * 0.055f + 3, z * 0.055f + 8) - 0.5f) * 0.8f);
+        float ang = Mathf.Atan2(z, x);
+        float rim = 3f + Mathf.PerlinNoise(ang * 1.6f + 5, 0.5f) * 9f + Mathf.PerlinNoise(x * 0.03f + 20, z * 0.03f) * 3f;
+        h += Smooth(150f, 205f, r) * rim;
+        float a = Mathf.Clamp01(1 - (Mathf.Abs(x) - 24) / 22f), b = Mathf.Clamp01((z - 93.5f) / 0.8f);
+        return h + 4f * a * b;
+    }
+
+    static float OldHeight(float x, float z)
     {
         if (Mathf.Abs(x - Baori.x) < 24.4f && Mathf.Abs(z - Baori.y) < 24.4f) return -5.2f;
         float r = Mathf.Sqrt(x * x + z * z);
@@ -279,6 +299,191 @@ public static class KuldharaLevelBuilder
         h += Smooth(165, 192, r) * (40f + Mathf.PerlinNoise(x * 0.03f + 20, z * 0.03f) * 10f);
         float a = Mathf.Clamp01(1 - (Mathf.Abs(x) - 24) / 22f), b = Mathf.Clamp01((z - 93.5f) / 0.8f);
         return h + 4f * a * b;
+    }
+
+    // ---------- desert terrain (procedural sand, gentle dunes, low hills) ----------
+    static float PN(float x, float y, float f, float s, float seed)
+    {
+        float u = x / s, v = y / s;
+        float a = Mathf.PerlinNoise(u * f + seed, v * f + seed), b = Mathf.PerlinNoise((u - 1) * f + seed, v * f + seed);
+        float c = Mathf.PerlinNoise(u * f + seed, (v - 1) * f + seed), d = Mathf.PerlinNoise((u - 1) * f + seed, (v - 1) * f + seed);
+        return Mathf.Lerp(Mathf.Lerp(a, b, u), Mathf.Lerp(c, d, u), v); // seamless: the four samples wrap at the tile edge
+    }
+
+    // kind: 0 wind-rippled sand, 1 packed dust, 2 grey-brown rock, 3 dark cursed soil
+    static void GenTerrainTexture(string name, int kind, Color c0, Color c1, int seed)
+    {
+        const int s = 512;
+        var h = new float[s, s];
+        var rnd = new System.Random(seed);
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float v = 0.5f * PN(x, y, 5, s, seed) + 0.28f * PN(x, y, 14, s, seed + 7) + 0.14f * PN(x, y, 40, s, seed + 13);
+                if (kind == 0) v += 0.11f * Mathf.Sin((x / (float)s * 16f + PN(x, y, 3, s, seed + 3) * 3.2f) * Mathf.PI * 2f);
+                else if (kind == 1) v += 0.03f * Mathf.Sin((x / (float)s * 10f + PN(x, y, 3, s, seed + 3) * 2f) * Mathf.PI * 2f);
+                else if (kind == 2) v = 1f - Mathf.Abs(PN(x, y, 7, s, seed) - 0.5f) * 3.2f + 0.2f * PN(x, y, 30, s, seed + 5);
+                h[y, x] = v;
+            }
+        var diff = new Texture2D(s, s, TextureFormat.RGB24, false);
+        var nrm = new Texture2D(s, s, TextureFormat.RGB24, false);
+        float k = kind == 0 ? 4.5f : kind == 2 ? 3.5f : 2.5f;
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float t = Mathf.Clamp01((h[y, x] - 0.3f) * 1.4f);
+                float grain = 1f + ((float)rnd.NextDouble() - 0.5f) * 0.12f;
+                var col = Color.Lerp(c0, c1, t) * grain;
+                col.a = 1;
+                diff.SetPixel(x, y, col);
+                float dx = h[y, (x + 1) % s] - h[y, (x + s - 1) % s], dy = h[(y + 1) % s, x] - h[(y + s - 1) % s, x];
+                var n = new Vector3(-dx * k, -dy * k, 1f).normalized;
+                nrm.SetPixel(x, y, new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1));
+            }
+        SaveTex(diff, DataDir + name + "_D.png", false);
+        SaveTex(nrm, DataDir + name + "_N.png", true);
+    }
+
+    static void SaveTex(Texture2D t, string path, bool normal)
+    {
+        File.WriteAllBytes(path, t.EncodeToPNG());
+        Object.DestroyImmediate(t);
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        imp.maxTextureSize = 1024;
+        imp.SaveAndReimport();
+    }
+
+    static TerrainLayer MakeLayer(string name, float tile, float normalScale)
+    {
+        string path = DataDir + name + ".terrainlayer";
+        var l = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+        if (!l) { l = new TerrainLayer(); AssetDatabase.CreateAsset(l, path); }
+        l.diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(DataDir + name + "_D.png");
+        l.normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(DataDir + name + "_N.png");
+        l.normalScale = normalScale;
+        l.tileSize = new Vector2(tile, tile);
+        Matte(l);
+        return l;
+    }
+
+    // Muted beige/tan palette: no orange. Tile sizes differ so the repeats do not line up.
+    static TerrainLayer[] SandLayers()
+    {
+        GenTerrainTexture("Sand", 0, new Color(0.58f, 0.50f, 0.39f), new Color(0.80f, 0.71f, 0.56f), 11);
+        GenTerrainTexture("Path", 1, new Color(0.50f, 0.43f, 0.34f), new Color(0.68f, 0.60f, 0.48f), 23);
+        GenTerrainTexture("Rock", 2, new Color(0.30f, 0.27f, 0.24f), new Color(0.55f, 0.49f, 0.42f), 37);
+        GenTerrainTexture("Cursed", 3, new Color(0.17f, 0.14f, 0.12f), new Color(0.30f, 0.25f, 0.21f), 41);
+        AssetDatabase.SaveAssets();
+        return new[] { MakeLayer("Sand", 11f, 1.2f), MakeLayer("Path", 6f, 0.8f), MakeLayer("Rock", 8f, 1f), MakeLayer("Cursed", 9f, 0.8f) };
+    }
+
+    [MenuItem("Tools/Kuldhara/Regenerate Sand Textures")]
+    public static void RegenSand() { var l = SandLayers(); GameObject.Find("Kuldhara_Terrain").GetComponent<Terrain>().terrainData.terrainLayers = l; }
+
+    static void FillHeights(TerrainData data, float size, int hr, float baseY, float range)
+    {
+        var heights = new float[hr, hr];
+        for (int zi = 0; zi < hr; zi++)
+            for (int xi = 0; xi < hr; xi++)
+                heights[zi, xi] = Mathf.Clamp01((Height(xi / (hr - 1f) * size - 200, zi / (hr - 1f) * size - 200) - baseY) / range);
+        data.SetHeights(0, 0, heights);
+        data.SyncHeightmap();
+    }
+
+    static void PaintAlpha(TerrainData data)
+    {
+        int ar = data.alphamapResolution;
+        const float size = 400;
+        var dust = new float[ar, ar]; // sand drifted and trodden around buildings
+        foreach (var o in occupied)
+        {
+            int cx = Mathf.RoundToInt((o.x + 200) / size * (ar - 1)), cz = Mathf.RoundToInt((o.y + 200) / size * (ar - 1)), rad = Mathf.RoundToInt(9f / size * ar);
+            for (int dz = -rad; dz <= rad; dz++)
+                for (int dx = -rad; dx <= rad; dx++)
+                {
+                    int x = cx + dx, z = cz + dz;
+                    if (x < 0 || z < 0 || x >= ar || z >= ar) continue;
+                    dust[z, x] = Mathf.Max(dust[z, x], 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dz * dz) / rad));
+                }
+        }
+        var map = new float[ar, ar, 4];
+        for (int zi = 0; zi < ar; zi++)
+            for (int xi = 0; xi < ar; xi++)
+            {
+                float x = xi / (ar - 1f) * size - 200, z = zi / (ar - 1f) * size - 200;
+                var p = V(x, z);
+                float n = Mathf.PerlinNoise(x * 0.09f, z * 0.09f) * 2.2f;
+                float lane = LaneDist(p);
+                float path = 1 - Smooth(2.4f, 4.6f, lane + n);
+                path = Mathf.Max(path, 1 - Smooth(19f, 23f, Vector2.Distance(p, SquareAt) + n));
+                float patch = Smooth(0.55f, 0.78f, Mathf.PerlinNoise(x * 0.035f + 7, z * 0.035f + 2)) * 0.6f; // macro colour variation
+                path = Mathf.Max(path, Mathf.Max(patch, dust[zi, xi] * 0.7f));
+                float cursed = (1 - Smooth(22f, 34f, Vector2.Distance(p, Cursed) + n * 2f)) * (1 - path);
+                float slope = data.GetSteepness(xi / (ar - 1f), zi / (ar - 1f));
+                float rock = Mathf.Max(Mathf.Max(Smooth(26f, 40f, slope), Smooth(2.5f, 6.5f, Height(x, z))), 1 - Smooth(5f, 9f, RiverDist(x, z) + n)) * (1 - path);
+                float sand = Mathf.Max(0, 1 - path - cursed - rock);
+                float sum = sand + path + cursed + rock;
+                map[zi, xi, 0] = sand / sum; map[zi, xi, 1] = path / sum; map[zi, xi, 2] = rock / sum; map[zi, xi, 3] = cursed / sum;
+            }
+        data.SetAlphamaps(0, 0, map);
+        EditorUtility.SetDirty(data);
+    }
+
+    // Re-shapes and re-paints the existing terrain in place and re-seats everything that stood on the old ground.
+    [MenuItem("Tools/Kuldhara/Rebuild Terrain Look")]
+    public static void RebuildTerrainLook()
+    {
+        root = GameObject.Find("_Kuldhara_Level").transform;
+        var terrain = GameObject.Find("Kuldhara_Terrain").GetComponent<Terrain>();
+        var data = terrain.terrainData;
+        var movers = new List<Transform>();
+        foreach (Transform g in root) if (g.name != "Kuldhara_Terrain") foreach (Transform c in g) movers.Add(c);
+        foreach (var n in new[] { "Story", "_HidingSpots", "EnterableHouse", "StoryTriggers" })
+        {
+            var go = GameObject.Find(n);
+            if (!go) continue;
+            if (n == "Story") { foreach (Transform grp in go.transform) foreach (Transform c in grp) movers.Add(c); }
+            else movers.Add(go.transform);
+        }
+        var olds = new float[movers.Count];
+        for (int i = 0; i < movers.Count; i++) olds[i] = OldHeight(movers[i].position.x - C.x, movers[i].position.z - C.z);
+        data.terrainLayers = SandLayers();
+        FillHeights(data, 400, 513, -10, 60);
+        PaintAlpha(data);
+        AssetDatabase.SaveAssetIfDirty(data);
+        int moved = 0;
+        for (int i = 0; i < movers.Count; i++)
+        {
+            var t = movers[i];
+            if (!t) continue;
+            float dy = Height(t.position.x - C.x, t.position.z - C.z) - olds[i];
+            if (Mathf.Abs(dy) < 0.01f) continue;
+            t.position += Vector3.up * dy;
+            moved++;
+        }
+        AddBoundary();
+        terrain.Flush();
+        EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+        Debug.Log("Terrain rebuilt; re-seated " + moved + " objects");
+    }
+
+    // Hills are low now, so the player could walk off the map: invisible walls at the terrain edge.
+    static void AddBoundary()
+    {
+        var old = root.Find("Boundary_Invisible");
+        if (old) Object.DestroyImmediate(old.gameObject);
+        var b = Group("Boundary_Invisible");
+        for (int i = 0; i < 4; i++)
+        {
+            var bc = new GameObject("Wall" + i).AddComponent<BoxCollider>();
+            bc.transform.SetParent(b, false);
+            bool x = i < 2;
+            float s = i % 2 == 0 ? 1 : -1;
+            bc.transform.localPosition = x ? new Vector3(s * 186, 10, 0) : new Vector3(0, 10, s * 186);
+            bc.size = x ? new Vector3(4, 40, 380) : new Vector3(380, 40, 4);
+        }
     }
 
     // TerrainLayer remap tint has no visible effect in this URP terrain, so each layer gets its own baked 512px tile.
@@ -327,43 +532,9 @@ public static class KuldharaLevelBuilder
         data.size = new Vector3(size, range, size);
         AssetDatabase.CreateAsset(data, DataDir + "KuldharaTerrain.asset"); // before painting: creating the asset afterwards drops the alphamap
 
-        const string ground = "Assets/_Kuldhara/Art/Textures/ADG_Ground/ground_vol1/ground2/ground2_Diffuse.tga";
-        const string stone = KitDir + "Textures/Sandstone_Diffuse.jpg";
-        data.terrainLayers = new[]
-        {
-            Layer("Sand", ground, 14, new Color(0.92f, 0.76f, 0.56f, 1)),
-            Layer("Path", ground, 7, new Color(1f, 0.97f, 0.86f, 1)),
-            Layer("Rock", stone, 9, new Color(0.82f, 0.66f, 0.52f, 1)),
-            Layer("Cursed", ground, 11, new Color(0.36f, 0.27f, 0.23f, 1)),
-        };
-
-        // Heights go in after the layer imports above: written earlier they never reach the saved asset.
-        var heights = new float[hr, hr];
-        for (int zi = 0; zi < hr; zi++)
-            for (int xi = 0; xi < hr; xi++)
-                heights[zi, xi] = (Height(xi / (hr - 1f) * size - 200, zi / (hr - 1f) * size - 200) - baseY) / range;
-        data.SetHeights(0, 0, heights);
-        data.SyncHeightmap();
-
-        var map = new float[ar, ar, 4];
-        for (int zi = 0; zi < ar; zi++)
-            for (int xi = 0; xi < ar; xi++)
-            {
-                float x = xi / (ar - 1f) * size - 200, z = zi / (ar - 1f) * size - 200;
-                var p = V(x, z);
-                float n = Mathf.PerlinNoise(x * 0.09f, z * 0.09f) * 2.2f;
-                float lane = LaneDist(p);
-                float path = 1 - Smooth(2.4f, 4.6f, lane + n);
-                path = Mathf.Max(path, 1 - Smooth(19f, 23f, Vector2.Distance(p, SquareAt) + n));
-                float cursed = (1 - Smooth(22f, 34f, Vector2.Distance(p, Cursed) + n * 2f)) * (1 - path);
-                float slope = data.GetSteepness(xi / (ar - 1f), zi / (ar - 1f));
-                float rock = Mathf.Max(Mathf.Max(Smooth(26f, 40f, slope), Smooth(170f, 180f, p.magnitude)), 1 - Smooth(5f, 9f, RiverDist(x, z) + n)) * (1 - path);
-                float sand = Mathf.Max(0, 1 - path - cursed - rock);
-                float sum = sand + path + cursed + rock;
-                map[zi, xi, 0] = sand / sum; map[zi, xi, 1] = path / sum; map[zi, xi, 2] = rock / sum; map[zi, xi, 3] = cursed / sum;
-            }
-        data.SetAlphamaps(0, 0, map);
-        EditorUtility.SetDirty(data);
+        data.terrainLayers = SandLayers();
+        FillHeights(data, size, hr, baseY, range);
+        PaintAlpha(data);
         AssetDatabase.SaveAssetIfDirty(data);
 
         var go = Terrain.CreateTerrainGameObject(data);
@@ -556,6 +727,65 @@ public static class KuldharaLevelBuilder
     }
 
     // Houses front the lanes on both sides, which gives streets instead of a scatter.
+    // Second-row houses between the lane frontages: ruined clusters with rubble, so no row is a clean line and nothing is an empty yard.
+    static void BuildInfill(Transform p)
+    {
+        int made = 0;
+        for (int i = 0; i < 900 && made < 26; i++)
+        {
+            var pos = V(F(-46, 46), F(-88, 90));
+            float d = LaneDist(pos);
+            if (d < 12f || d > 40f) continue;
+            float yaw = Mathf.Round(F(0, 360) / 90f) * 90f + F(-7, 7);
+            if (!CanBuild(pos, yaw)) continue;
+            occupied.Add(pos);
+            while (occupiedYaw.Count < occupied.Count - 1) occupiedYaw.Add(float.NaN);
+            occupiedYaw.Add(yaw);
+            made++;
+            double r = rng.NextDouble();
+            var at = new Vector3(pos.x, Height(pos.x, pos.y), pos.y);
+            if (r < 0.5) P("House_Ruined", p, at, yaw, null, true, 0.045f);
+            else if (r < 0.8) P("House_Small", p, at, yaw, null, true, 0.045f);
+            else Block(p, pos, yaw, 2, 2, 1, true);
+            for (int k = 0; k < 3; k++)
+                P("Kit_Rubble_Pile", p, new Vector3(pos.x + F(-7, 7), Height(pos.x, pos.y), pos.y + F(-7, 7)), F(0, 360), Vector3.one * F(0.7f, 1.4f), false, 0.02f);
+            Prop(rng.Next(3) == 0 ? "Bush_Thicket" : "Bush_Dry", p, pos + V(F(-6, 6), F(-6, 6)), F(0, 360), F(0.7f, 1f), Col.None);
+        }
+    }
+
+    // The desert beyond the walls: low clusters of rock, dry scrub and the odd dead tree around ruined wall stubs, instead of bare sand.
+    static void BuildOutskirts()
+    {
+        root = GameObject.Find("_Kuldhara_Level").transform;
+        var old = root.Find("Outskirts");
+        if (old) Object.DestroyImmediate(old.gameObject);
+        var p = Group("Outskirts");
+        int clusters = 0;
+        for (int i = 0; i < 3000 && clusters < 85; i++)
+        {
+            var c = V(F(-175, 175), F(-175, 175));
+            float rr = c.magnitude;
+            if (rr < 56 || rr > 176) continue;
+            if (Mathf.Abs(c.x) < 14 && c.y < -86) continue; // keep the approach road readable
+            if (Mathf.Abs(c.x) < 56 && c.y > -96 && c.y < 100) continue; // inside / against the village walls
+            if (Mathf.Abs(c.x - Baori.x) < 34 && Mathf.Abs(c.y - Baori.y) < 34) continue;
+            if (Vector2.Distance(c, Cursed) < 26) continue;
+            clusters++;
+            int n = rng.Next(4, 9);
+            float spread = F(2.5f, 6f);
+            bool ruin = clusters % 6 == 0;
+            if (ruin) { P("Kit_Wall_4m_Broken", p, new Vector3(c.x, Height(c.x, c.y), c.y), F(0, 360)); Prop("WallRuin", p, c + V(4, 1), F(0, 360), 1.1f, Col.Box); }
+            for (int k = 0; k < n; k++)
+            {
+                var at = c + V(F(-spread, spread), F(-spread, spread));
+                double r = rng.NextDouble();
+                string name = r < 0.34 ? (rng.Next(2) == 0 ? "Rock_Round" : "Rock_Slab") : r < 0.62 ? "Bush_Dry" : r < 0.78 ? "Bush_Thicket" : r < 0.9 ? (rng.Next(2) == 0 ? "DeadTree_A" : "DeadTree_B") : "Wood_Debris";
+                bool tree = name.StartsWith("DeadTree"), rock = name.StartsWith("Rock");
+                Prop(name, p, at, F(0, 360), tree ? F(0.8f, 1.2f) : rock ? F(0.8f, 1.7f) : F(0.7f, 1.2f), tree ? Col.Trunk : rock ? Col.Box : Col.None);
+            }
+        }
+    }
+
     static void BuildStreets(Transform p)
     {
         int built = 0;
@@ -592,6 +822,7 @@ public static class KuldharaLevelBuilder
                         else Block(p, pos, yaw, 2, 2, r < 0.9 ? 2 : 1, true);
                     }
             }
+        BuildInfill(p);
     }
 
     static void BuildScatter(Transform rocks)
@@ -634,6 +865,8 @@ public static class KuldharaLevelBuilder
         BuildStreets(Group("Buildings"));
         BuildDressing(Group("HorrorDressing"));
         BuildPrologue();
+        BuildOutskirts();
+        PaintAlpha(root.Find("Kuldhara_Terrain").GetComponent<Terrain>().terrainData);
         SetStaticFlags();
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
         CheckNavigation();
@@ -859,8 +1092,8 @@ public static class KuldharaLevelBuilder
     {
         var sun = GameObject.Find("Directional Light").GetComponent<Light>();
         sun.transform.rotation = Quaternion.Euler(11, 192, 0); // low, from the north: backlights the gate, shadows run toward the player
-        sun.color = new Color(1f, 0.68f, 0.5f);
-        sun.intensity = 0.9f;
+        sun.color = new Color(1f, 0.82f, 0.66f);
+        sun.intensity = 1.0f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.8f;
         RenderSettings.sun = sun;
@@ -882,6 +1115,21 @@ public static class KuldharaLevelBuilder
         RenderSettings.fogDensity = 0.03f;
         RenderSettings.fogColor = fogColor;
         DynamicGI.UpdateEnvironment();
+        // Torches read as pools of red in daylight: keep them as faint warm accents for the prologue.
+        // The temple/haveli blood glow belongs to chapters 2-3; off for the prologue (re-enable per chapter).
+        foreach (var n in new[] { "Temple_Blood", "Haveli_Blood" })
+        {
+            var bg = GameObject.Find(n);
+            if (bg) bg.SetActive(false);
+        }
+        foreach (var n in new[] { "Gate_Torch", "Square_Torch" })
+        {
+            var tg = GameObject.Find(n);
+            var tl = tg ? tg.GetComponent<Light>() : null;
+            if (!tl) continue;
+            tl.color = new Color(1f, 0.72f, 0.45f);
+            tl.intensity = 1.2f;
+        }
         var profile = GameObject.Find("Global Volume").GetComponent<Volume>().sharedProfile;
         if (profile.TryGet(out ColorAdjustments ca))
         {
