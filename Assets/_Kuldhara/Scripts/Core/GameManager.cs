@@ -9,7 +9,7 @@ using UnityEngine.UI;
 // Objectives -> chapter end; caught -> Lose -> retry from the last checkpoint.
 // Overlay panels (pause, settings, objectives, quit confirm) pause the game while open.
 // HUD is contextual: objective hint fades after an update, battery/stamina show only when they matter.
-// shortcut: objective content is still Chapter 1 "diya" logic from the old story; replaced when chapters are rebuilt.
+// Objectives come only from StoryTrigger.SetObjective; chapter progression is rebuilt on the new story.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
@@ -34,10 +34,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float objectiveShowTime = 5f;
 
     [Header("Inventory / Journal")]
-    [SerializeField] private Image[] relicSlots;
-    [SerializeField] private TMP_Text relicCountText, journalText;
+    [SerializeField] private TMP_Text journalText;
 
-    private int collected, total;
     private readonly List<string> stories = new List<string>();
     private readonly HashSet<string> keys = new HashSet<string>();
     private Vector3 checkpoint;
@@ -51,7 +49,6 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        total = FindObjectsByType<ObjectiveTrigger>(FindObjectsSortMode.None).Length - 1; // all triggers except the shrine
         checkpoint = player.transform.position;
         Play();
         if (screenFade) StartCoroutine(Fade(screenFade, 1f, 0f, 1.5f));
@@ -95,8 +92,7 @@ public class GameManager : MonoBehaviour
         Show(hudPanel);
         SetPaused(false);
         RefreshUI();
-        chaser.StartStalk(player.transform);
-        if (collected > 0) Toast("Keep moving.");
+        // The Silent One is driven by StoryTriggers, not started here.
     }
 
     public void Restart() { Time.timeScale = 1f; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
@@ -131,17 +127,11 @@ public class GameManager : MonoBehaviour
     public void ConfirmQuit() => MainMenu(); // in-game "leave" goes back to the menu; Quit lives on the main menu
 
     // ---- Objectives ----
-    public void CollectRelic(Vector3 at, string story)
-    {
-        collected++;
-        checkpoint = at;
-        if (!string.IsNullOrEmpty(story)) stories.Add(story);
-        RefreshUI();
-        bool last = collected >= total;
-        if (last) Toast("Something stirs. Run north.", 5f);
-        else Toast(story, 6f);
-        if (last) chaser.StartChase(player.transform);
-    }
+    private string customObjective;
+    public void SetCheckpoint(Vector3 at) => checkpoint = at;
+    public void SetObjective(string text) { customObjective = text; RefreshUI(); }
+    public bool StoryDone(string id) => keys.Contains("story:" + id);
+    public void MarkStory(string id) => keys.Add("story:" + id);
 
     // ---- Inventory: keys open Doors with the same id; notes go to the journal ----
     public bool HasKey(string id) => keys.Contains(id);
@@ -151,13 +141,6 @@ public class GameManager : MonoBehaviour
     {
         stories.Add("<b>" + title + "</b>: " + text);
         RefreshUI();
-    }
-
-    public void ReachShrine()
-    {
-        if (over) return;
-        if (collected < total) { Toast("Not yet. " + (total - collected) + " left."); return; }
-        End(winPanel);
     }
 
     public void PlayerCaught() { if (!over) End(losePanel); }
@@ -176,7 +159,7 @@ public class GameManager : MonoBehaviour
     private void End(GameObject panel)
     {
         over = true;
-        chaser.Stop();
+        if (chaser) chaser.Stop();
         CloseOverlay();
         Show(panel);
         SetPaused(true);
@@ -185,14 +168,12 @@ public class GameManager : MonoBehaviour
     // ---- Helpers ----
     private void RefreshUI()
     {
-        bool done = collected >= total;
-        questTitle.text = done ? "NEW OBJECTIVE" : "OBJECTIVE";
-        questBody.text = done ? "Reach the haveli to the north." : "Investigate the village (" + collected + " / " + total + ")";
+        bool has = !string.IsNullOrEmpty(customObjective);
+        questTitle.text = has ? "NEW OBJECTIVE" : "OBJECTIVE";
+        questBody.text = has ? customObjective : "Find a way into the village.";
         string objective = questTitle.text + questBody.text;
         if (objective != lastObjective) { lastObjective = objective; objectiveTimer = objectiveShowTime; }
 
-        if (relicSlots != null) for (int i = 0; i < relicSlots.Length; i++) relicSlots[i].enabled = i < collected;
-        if (relicCountText) relicCountText.text = collected + " / " + total;
         if (journalText)
             journalText.text = "<b>" + questBody.text + "</b>\n\n" +
                 (stories.Count > 0 ? "- " + string.Join("\n- ", stories) : "Nothing found yet.");

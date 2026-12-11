@@ -165,8 +165,7 @@ public static class KuldharaUIBuilder
         Set(so, "objectiveGroup", objGroup); Set(so, "batteryGroup", batGroup); Set(so, "staminaGroup", stGroup);
         Set(so, "staminaFill", stFill); Set(so, "batteryFill", batFill);
         Set(so, "toast", toast.gameObject); Set(so, "toastText", toastText);
-        Set(so, "relicCountText", null); Set(so, "journalText", journalText);
-        SetArray(so, "relicSlots", new Object[0]);
+        Set(so, "journalText", journalText);
         so.ApplyModifiedPropertiesWithoutUndo();
         WirePlayer(mobile, prompt, promptGroup, vfGroup, ring, flashGroup);
 

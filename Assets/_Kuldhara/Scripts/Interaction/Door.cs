@@ -46,6 +46,8 @@ public class Door : Interactable
         Close();
     }
 
+    public void Unlock(bool open = true) { keyId = null; if (open) SetOpen(true, swingTime); }
+
     public void SetOpen(bool open, float time)
     {
         IsOpen = open;

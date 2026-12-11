@@ -49,6 +49,8 @@ public static class KuldharaLevelBuilder
         // world -> local; House_A / House_B in Story/Chapter1 are placed by hand
         occupied.Add(V(465.5f - C.x, 281f - C.z));
         occupied.Add(V(394.3f - C.x, 292.5f - C.z));
+        occupied.Add(V(-8, -85.5f)); // prologue frontage just inside the gate (BuildPrologue)
+        occupied.Add(V(8, -85.5f));
     }
 
     static Vector2 V(float x, float z) => new Vector2(x, z);
@@ -77,6 +79,7 @@ public static class KuldharaLevelBuilder
         BuildStreets(Group("Buildings"));
         BuildScatter(Group("Rocks_Rubble"));
         BuildDressing(Group("HorrorDressing"));
+        BuildPrologue();
         MoveGameplay();
         SetLighting();
         SetStaticFlags();
@@ -171,6 +174,8 @@ public static class KuldharaLevelBuilder
     }
 
     // Modular building: w x d tiles of 4m, facing local +z.
+    static bool windowHouse;
+
     static GameObject Block(Transform parent, Vector2 at, float yaw, int w, int d, int floors, bool door, bool roofCap = false)
     {
         var t = Group(door ? "House_Modular" : "Tower", parent);
@@ -192,8 +197,9 @@ public static class KuldharaLevelBuilder
                     bool front = s == 0, mid = i == n / 2;
                     string kit = !ground && rng.NextDouble() < 0.5 ? "Kit_Wall_4m_Window" : "Kit_Wall_4m";
                     if (front && mid && door && ground) kit = "Kit_Wall_4m_Doorway";
+                    if (windowHouse && front && mid && !ground) kit = "Kit_Wall_4m_Doorway"; // prologue: a dark open upper doorway; the kit window is too small to frame the figure
                     P(kit, t, q * new Vector3(lx, y, off), sYaw, null, ground);
-                    if (front && mid && !ground) P(rng.NextDouble() < 0.5 ? "Kit_Jharokha_Domed" : "Kit_Window_Balcony", t, q * new Vector3(lx, y + 0.3f, off + 0.35f), sYaw, null, false);
+                    if (front && mid && !ground && !windowHouse) P(rng.NextDouble() < 0.5 ? "Kit_Jharokha_Domed" : "Kit_Window_Balcony", t, q * new Vector3(lx, y + 0.3f, off + 0.35f), sYaw, null, false);
                 }
             }
             foreach (var cx in new[] { -1, 1 })
@@ -627,6 +633,7 @@ public static class KuldharaLevelBuilder
         ReserveStory();
         BuildStreets(Group("Buildings"));
         BuildDressing(Group("HorrorDressing"));
+        BuildPrologue();
         SetStaticFlags();
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
         CheckNavigation();
@@ -763,6 +770,131 @@ public static class KuldharaLevelBuilder
         }
     }
 
+    // ---------- Prologue set ----------
+    // Spawn (0,-128) -> bend -> gate (0,-92) -> short canyon of houses -> square. Stone gate branch at (16,-105).
+    // Rule: the spawn must not see the gate; the street's far end is only revealed from inside the gate.
+    [MenuItem("Tools/Kuldhara/Build Prologue Set")]
+    public static void BuildPrologue()
+    {
+        root = GameObject.Find("_Kuldhara_Level").transform;
+        if (rng == null) rng = new System.Random(1337);
+        var old = root.Find("Prologue_Set");
+        if (old) Object.DestroyImmediate(old.gameObject);
+        var p = Group("Prologue_Set");
+        var veg = Group("Vegetation", p);
+        System.Func<float, float, Vector3> W = (x, z) => new Vector3(x, Height(x, z), z);
+
+        // 1) Approach corridor: broken walls and thickets close both sides; dead trees crowd behind them.
+        for (float z = -126; z <= -97; z += 4.2f)
+            foreach (int s in new[] { -1, 1 })
+            {
+                float x = s * F(6.2f, 7.4f);
+                if (s == 1 && z > -110 && z < -100) continue; // opening of the stone-gate branch
+                switch (rng.Next(4))
+                {
+                    case 0: P("Kit_Wall_4m_Broken", p, W(x, z), 90 + F(-6, 6)); break;
+                    case 1: Prop("WallRuin", p, V(x, z), 90 + F(-8, 8), 1f, Col.Box); break;
+                    case 2: Prop(rng.Next(2) == 0 ? "Fence_Broken_A" : "Fence_Broken_B", p, V(x, z), 90 + F(-8, 8), 1.1f, Col.Box); break;
+                    default: Prop("Bush_Thicket", veg, V(x, z), F(0, 360), F(0.7f, 0.95f), Col.Trunk); break;
+                }
+                Scatter(veg, V(x + s * F(2.5f, 5f), z + F(-1.5f, 1.5f)));
+            }
+
+        // 2) S-bend: two staggered blockers so the gate stays hidden until about z=-108.
+        P("Kit_Wall_4m_Broken", p, W(2.6f, -117), 80);
+        Prop("Bush_Thicket", veg, V(4.2f, -117), 0, 0.9f, Col.Trunk);
+        Prop("DeadTree_B", veg, V(4.8f, -119), 40, 1.3f, Col.Trunk);
+        Prop("Cart_Abandoned", p, V(-2.8f, -111), 100, 0.9f, Col.Box);
+        Prop("Bush_Thicket", veg, V(-4.2f, -112.5f), 0, 0.85f, Col.Trunk);
+        Prop("DeadTree_A", veg, V(-4.6f, -114.5f), 120, 1.35f, Col.Trunk);
+
+        // 3) Stone-gate branch: a walled dead-end lane (Kabir's voice).
+        for (float x = 8f; x <= 13f; x += 4f)
+            foreach (float z in new[] { -102.6f, -107.4f })
+                P("Kit_Wall_4m", p, W(x, z), 0);
+        Prop("Bush_Dry", veg, V(18.5f, -102f), 0, 1.1f, Col.None);
+        Prop("DeadTree_Snag", veg, V(19f, -108f), 20, 1.2f, Col.Trunk);
+        Prop("ClayPots", p, V(12.5f, -104.4f), 25, 1f, Col.None);
+
+        // 4) Gate frontage: two houses seal the street sides, the west one has the window of the first sighting.
+        windowHouse = true;
+        var w = Block(p, V(-8, -85.5f), 90, 2, 2, 2, true);
+        windowHouse = false;
+        w.name = "House_WindowSighting";
+        Block(p, V(8, -85.5f), 270, 2, 2, 2, true);
+        foreach (int s in new[] { -1, 1 })
+        {
+            P("Kit_Wall_4m_Broken", p, W(s * 6.6f, -77), 90);
+            P("Kit_Wall_4m", p, W(s * 6.6f, -73), 90);
+            Prop("Bush_Thicket", veg, V(s * 9f, -76), 0, 0.8f, Col.Trunk);
+        }
+        // Outside the gate: abandoned belongings (people left in a hurry).
+        Prop("Cart_Abandoned", p, V(-9, -97), 15, 0.9f, Col.Box);
+        Prop("ClayPots", p, V(-6.2f, -98.5f), 60, 1f, Col.None);
+        Prop("Charpoy_Broken", p, V(8.8f, -96.5f), 30, 1f, Col.None);
+        Prop("Wood_Debris", p, V(-1.5f, -122), 70, 1f, Col.None);
+
+        // 5) The main street zigzags past two tall houses beyond the square, so the village depth is never visible from the gate.
+        Block(p, V(3.5f, -50), 0, 2, 2, 2, false);
+        Block(p, V(-3.5f, -37.5f), 0, 2, 2, 2, false);
+        Prop("Bush_Thicket", veg, V(-6.5f, -45), 0, 0.9f, Col.Trunk);
+        Prop("Bush_Thicket", veg, V(7f, -43), 0, 0.9f, Col.Trunk);
+
+        // 6) Square: break the open floor with cover and sightline-stoppers, keep the four lanes and the well clear.
+        var sq = Group("SquareDressing", p);
+        for (int i = 0; i < 22; i++)
+        {
+            float a = F(0, 360) * Mathf.Deg2Rad, d = F(9, 19);
+            var at = SquareAt + V(Mathf.Sin(a), Mathf.Cos(a)) * d;
+            if (LaneDist(at) < 4.2f) continue;
+            if (i % 4 == 0) Prop("Cart_Abandoned", sq, at, F(0, 360), 0.9f, Col.Box);
+            else if (i % 4 == 1) Prop("WallRuin", sq, at, F(0, 360), 1f, Col.Box);
+            else Scatter(sq, at);
+        }
+    }
+
+    // Prologue look: dusty low sun behind the gate, warm fog, muted grade. Night stays in SetLighting for later chapters.
+    [MenuItem("Tools/Kuldhara/Apply Prologue Look")]
+    public static void ApplyPrologueLook()
+    {
+        var sun = GameObject.Find("Directional Light").GetComponent<Light>();
+        sun.transform.rotation = Quaternion.Euler(11, 192, 0); // low, from the north: backlights the gate, shadows run toward the player
+        sun.color = new Color(1f, 0.68f, 0.5f);
+        sun.intensity = 0.9f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.8f;
+        RenderSettings.sun = sun;
+        var fogColor = new Color(0.26f, 0.2f, 0.17f);
+        var sky = MatAsset("Assets/_Kuldhara/Art/Environment/Sky/Kuldhara_Dusk_Sky.mat", () => new Material(Shader.Find("Skybox/Procedural")));
+        sky.SetColor("_SkyTint", new Color(0.55f, 0.42f, 0.38f));
+        sky.SetColor("_GroundColor", fogColor);
+        sky.SetFloat("_SunSize", 0.05f);
+        sky.SetFloat("_AtmosphereThickness", 1.9f);
+        sky.SetFloat("_Exposure", 0.85f);
+        EditorUtility.SetDirty(sky);
+        RenderSettings.skybox = sky;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.3f, 0.27f, 0.29f);
+        RenderSettings.ambientEquatorColor = new Color(0.2f, 0.17f, 0.16f);
+        RenderSettings.ambientGroundColor = new Color(0.1f, 0.085f, 0.075f);
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.03f;
+        RenderSettings.fogColor = fogColor;
+        DynamicGI.UpdateEnvironment();
+        var profile = GameObject.Find("Global Volume").GetComponent<Volume>().sharedProfile;
+        if (profile.TryGet(out ColorAdjustments ca))
+        {
+            ca.contrast.value = 18f;
+            ca.colorFilter.value = new Color(1f, 0.93f, 0.85f);
+            ca.saturation.value = -34f;
+        }
+        if (profile.TryGet(out Vignette vg)) vg.intensity.value = 0.5f;
+        if (profile.TryGet(out ShadowsMidtonesHighlights smh)) smh.shadows.Override(new Vector4(0.95f, 0.9f, 1.0f, -0.03f));
+        EditorUtility.SetDirty(profile);
+        EditorSceneManager.MarkSceneDirty(sun.gameObject.scene);
+    }
+
     static void Scatter(Transform p, Vector2 at)
     {
         double r = rng.NextDouble();
@@ -825,17 +957,7 @@ public static class KuldharaLevelBuilder
             }
         }
         cc.enabled = true;
-        int ok = 0, bad = 0;
-        foreach (var t in Object.FindObjectsByType<ObjectiveTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            var c = toCell(t.transform.position);
-            bool reach = false;
-            for (int x = -8; x <= 8 && !reach; x++) // triggers have some reach: accept walkable ground within 4m
-                for (int z = -8; z <= 8 && !reach; z++)
-                    reach = seen[c.x + x, c.y + z];
-            if (reach) ok++; else { bad++; Debug.LogError("NAV: unreachable " + t.name + " " + t.transform.position); }
-        }
-        Debug.Log("NAV: walkable cells " + walkable + ", reachable objectives " + ok + ", unreachable " + bad);
+        Debug.Log("NAV: walkable cells " + walkable);
     }
 
     // ---------- gameplay + look ----------
@@ -843,28 +965,6 @@ public static class KuldharaLevelBuilder
     {
         var player = GameObject.Find("PlayerMain");
         player.transform.SetPositionAndRotation(C + new Vector3(0, 0.3f, -128), Quaternion.identity);
-
-        var relics = GameObject.Find("Relics").transform;
-        var spots = new (string name, Vector3 at)[]
-        {
-            ("Relic_CursedWell", new Vector3(Cursed.x + 6, 1.2f, Cursed.y + 7)),
-            ("Relic_Shop", new Vector3(Shop.x + 6, 1.2f, Shop.y + 4)),
-            ("Relic_Temple", new Vector3(TempleAt.x, 1.2f, TempleAt.y - 24)),
-            ("Relic_Baori", new Vector3(Baori.x + 8, -2.8f, Baori.y - 12)),
-            ("Relic_Square", new Vector3(SquareAt.x + 11, 1.2f, SquareAt.y + 11)),
-        };
-        for (int i = 0; i < spots.Length; i++)
-        {
-            var r = relics.GetChild(i);
-            r.name = spots[i].name;
-            r.position = C + spots[i].at;
-        }
-        var shrine = relics.parent.Find("Shrine_Goal");
-        shrine.position = C + new Vector3(0, 5, 100);
-
-        GameObject.Find("Trigger box").transform.SetPositionAndRotation(C + new Vector3(0, 1, -72), Quaternion.Euler(0, 90, 0));
-        var ghost = FindRootEvenIfInactive("Ghost1_1");
-        if (ghost) ghost.transform.position = C + new Vector3(0, 0.5f, -50);
 
         var cam = player.GetComponentInChildren<Camera>();
         cam.farClipPlane = 260;
