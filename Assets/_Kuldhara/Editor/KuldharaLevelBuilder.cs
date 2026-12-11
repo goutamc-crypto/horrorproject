@@ -44,6 +44,13 @@ public static class KuldharaLevelBuilder
     static readonly List<Vector2> alleys = new List<Vector2>();
     static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
 
+    static void ReserveStory()
+    {
+        // world -> local; House_A / House_B in Story/Chapter1 are placed by hand
+        occupied.Add(V(465.5f - C.x, 281f - C.z));
+        occupied.Add(V(394.3f - C.x, 292.5f - C.z));
+    }
+
     static Vector2 V(float x, float z) => new Vector2(x, z);
     static float F(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
@@ -66,6 +73,7 @@ public static class KuldharaLevelBuilder
         BuildBaori(Group("Baori"));
         BuildShop(Group("AbandonedShop"));
         BuildCursedWell(Group("CursedWell"));
+        ReserveStory();
         BuildStreets(Group("Buildings"));
         BuildScatter(Group("Rocks_Rubble"));
         BuildDressing(Group("HorrorDressing"));
@@ -590,7 +598,7 @@ public static class KuldharaLevelBuilder
             float s = Mathf.Lerp(3f, 11f, Mathf.InverseLerp(155, 188, r));
             P("Kit_Rubble_Pile", rocks, new Vector3(at.x, Height(at.x, at.y) - s * 0.3f, at.y), F(0, 360), new Vector3(s * F(0.8f, 1.3f), s * F(0.8f, 1.6f), s * F(0.8f, 1.3f)), r < 172, 0.008f);
         }
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 110; i++)
         {
             var at = V(F(-125, 125), F(-90, 85));
             if (!InVillage(at) || LaneDist(at) < 4f || InZone(at)) continue;
@@ -616,6 +624,7 @@ public static class KuldharaLevelBuilder
         occupiedYaw.Clear();
         alleys.Clear();
         occupied.Add(Shop);
+        ReserveStory();
         BuildStreets(Group("Buildings"));
         BuildDressing(Group("HorrorDressing"));
         SetStaticFlags();
@@ -708,7 +717,7 @@ public static class KuldharaLevelBuilder
             {
                 var dir = (lane[s + 1] - lane[s]).normalized;
                 float len = Vector2.Distance(lane[s], lane[s + 1]);
-                for (float t = 11; t < len - 9; t += 19)
+                for (float t = 11; t < len - 9; t += 12)
                 {
                     var at = lane[s] + dir * t;
                     if (!InVillage(at) || InZone(at) || Junction(at)) continue;
@@ -729,18 +738,19 @@ public static class KuldharaLevelBuilder
                 case 1: Prop("Bush_Thicket", veg, a, yaw, 0.55f, Col.Trunk); break;
                 case 2: Prop("Wood_Debris", p, a, yaw, 1f, Col.None); break;
                 case 3: Prop("Bush_Dry", veg, a, yaw, 1f, Col.None); break;
+                default: P("Kit_Rubble_Pile", p, new Vector3(a.x, 0, a.y), yaw, Vector3.one * F(0.7f, 1.2f), false, 0.02f); break;
             }
         }
 
         // Thickets behind the rows and along the walls hide the open desert; lanes stay clear.
         var used = new List<Vector2>();
-        for (int i = 0; i < 400 && used.Count < 85; i++)
+        for (int i = 0; i < 1200 && used.Count < 170; i++)
         {
             var at = V(F(-135, 130), F(-95, 92));
             if (!InVillage(at) || InZone(at) || LaneDist(at) < 9f) continue;
             bool clear = true;
             foreach (var o in occupied) if (Vector2.Distance(o, at) < 7.5f) { clear = false; break; }
-            foreach (var o in used) if (Vector2.Distance(o, at) < 5.5f) { clear = false; break; }
+            foreach (var o in used) if (Vector2.Distance(o, at) < 4.5f) { clear = false; break; }
             if (!clear) continue;
             used.Add(at);
             Scatter(veg, at);
@@ -918,7 +928,7 @@ public static class KuldharaLevelBuilder
         RenderSettings.reflectionIntensity = 0.1f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.024f; // nothing past ~80m is visible, so the far clip can drop to 120m
+        RenderSettings.fogDensity = 0.03f; // nothing past ~80m is visible, so the far clip can drop to 120m
         RenderSettings.fogColor = fogColor;
         DynamicGI.UpdateEnvironment();
 
