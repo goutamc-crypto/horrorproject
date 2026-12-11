@@ -11,7 +11,7 @@ Main scene: `Assets/_Kuldhara/Scenes/GameScene.unity`.
 
 ## 1. Story overview (NEW canon: "Kuldhara: The Last Silence")
 
-Source: `Kuldhara_The_Last_Silence_Story.md` (Downloads, Dec 2026). It **replaces** the earlier Paliwal/Diwan story (kept below as *Legacy story*).
+Source: `Kuldhara_The_Last_Silence_Story.md` (Downloads, Dec 2026).
 
 - **Genre:** psychological + supernatural survival horror, **first person only**, no combat, no weapons.
 - **Setting:** Kuldhara, present day. Prologue + 6 chapters + ending + post-credit scene. Tagline: *"Some villages are abandoned. Some are waiting."*
@@ -81,7 +81,6 @@ Source: `Kuldhara_The_Last_Silence_Story.md` (Downloads, Dec 2026). It **replace
 - **Add** a jeep + broken road outside the south gate (Prologue, Ending, post-credit). Add a small stone gate on the first street.
 - **Make enterable:** 2–3 `Buildings` houses (Ch1), the **Haveli** (Ch2/Ch5), the **Temple** (Ch3). These are solid meshes today, so interiors must be built (separate interior scenes behind real door meshes are cheapest).
 - **New:** underground scene under the temple (entry Ch3) and haveli stair (Ch2 ending). The story has both an underground stair at the haveli and a passage at the temple. Treat them as one connected network: the haveli stair is seen/blocked in Ch2 and used later.
-- Legacy-only content (diyas on relics, red ground messages, Shrine_Goal, Baori diya) gets removed or repurposed as Ch1 evidence later. Don't delete until the decisions below are made.
 - **Time of day:** the scene is currently night. Story: Prologue/Ch1 muted warm day, mid-game sunset/moonlight, late underground, ending dawn. That needs 3–4 lighting presets (day, sunset, night, dawn).
 
 ## 7. Horror atmosphere and visual direction
@@ -148,58 +147,18 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 
 **Highest risk / start first:** Silent One asset (M4), haveli interior, underground greybox.
 
-## 11. Open decisions (contradictions with the old design)
+## 11. Open decisions
 
-1. ✅ **RESOLVED (2026-12-10): new story adopted, old story dropped.** ~~Whole story replaced.~~ Paliwal descendant / Dadi's diary / Chudail / Diwan Salim Singh twist / 4 diyas / 1825 Diya-mode is **not in the new story**. Confirm the old story is dropped completely (Chapter 1 "Khaali Gaon" stays playable until replaced).
-2. ✅ **RESOLVED: keep `GhostChaser` AI, add the freeze-while-observed rule; the Chudail model stays as a placeholder until the Silent One model exists.** ~~Chudail vs Silent One.~~ Keep the `GhostChaser` logic and replace the model? (recommended) Or keep the Chudail as a second presence? (contradicts "one unique entity")
-3. ✅ **RESOLVED: option (a). Diya-mode becomes the camera viewfinder; the villagers become faceless memory ghosts (Ch5).** ~~Diya-mode / `PastReveal` / 8 villagers.~~ The story says the village has no people. Options: (a) repurpose Diya-mode as the **camera viewfinder** that reveals anomalies (story 7.3 "discover anomalies through the camera"), with villagers as faceless memory ghosts in Ch5; (b) remove them. Recommended (a).
-4. ✅ **RESOLVED: 4 presets (day, sunset, night, dawn), each with baked lighting and a grade.** ~~Time of day.~~ The scene is night-only; the story wants day → sunset → night → dawn. Approve multiple lighting presets.
-5. ✅ **RESOLVED: single canonical dark ending (follows the new story).** ~~Endings.~~ Old plan: 3 endings + secret (84 diyas). New: one canonical dark ending. Confirm single ending.
-6. ✅ **RESOLVED: Prologue + 6 chapters (follows the new story).** ~~Chapter count.~~ Old 5 chapters vs new Prologue + 6. Confirm the new structure.
-7. **Haveli/temple underground link.** The story has a stair under the haveli (Ch2 end) *and* a passage under the temple (Ch3 end). Confirm they are one network, with the haveli stair blocked until Ch3.
-8. **"Old haveli" in Ch5.** The same haveli as Ch2 re-dressed as a memory, or a separate house? Recommended: reuse the Ch2 interior, distorted.
-9. **Behind-you scare (scare #2).** The main-story intro says "when he lowers the camera, something is standing directly behind him", but the Prologue chapter only has the window shadow and the street-end silhouette. Confirm where the behind-you moment goes (suggested: right after the window zoom).
-10. **Death sequence.** The story names an "Attack → designed death sequence" but gives no detail. Needs design (current: retry from last checkpoint).
-11. **PC support.** Old doc says Mobile + PC; the new direction is mobile-first. Confirm PC stays a target.
+1. ✅ **RESOLVED: keep `GhostChaser` AI, add the freeze-while-observed rule; the Chudail model stays as a placeholder until the Silent One model exists.** Keep the `GhostChaser` logic and replace the model? (recommended) Or keep the Chudail as a second presence? (contradicts "one unique entity")
+2. ✅ **RESOLVED: option (a). Diya-mode becomes the camera viewfinder; the villagers become faceless memory ghosts (Ch5).** The story says the village has no people. Options: (a) repurpose Diya-mode as the **camera viewfinder** that reveals anomalies (story 7.3 "discover anomalies through the camera"), with villagers as faceless memory ghosts in Ch5; (b) remove them. Recommended (a).
+3. ✅ **RESOLVED: 4 presets (day, sunset, night, dawn), each with baked lighting and a grade.** The scene is night-only; the story wants day → sunset → night → dawn. Approve multiple lighting presets.
+4. **Haveli/temple underground link.** The story has a stair under the haveli (Ch2 end) *and* a passage under the temple (Ch3 end). Confirm they are one network, with the haveli stair blocked until Ch3.
+5. **"Old haveli" in Ch5.** The same haveli as Ch2 re-dressed as a memory, or a separate house? Recommended: reuse the Ch2 interior, distorted.
+6. **Behind-you scare (scare #2).** The main-story intro says "when he lowers the camera, something is standing directly behind him", but the Prologue chapter only has the window shadow and the street-end silhouette. Confirm where the behind-you moment goes (suggested: right after the window zoom).
+7. **Death sequence.** The story names an "Attack → designed death sequence" but gives no detail. Needs design (current: retry from last checkpoint).
+8. **PC support.** Direction is mobile-first. Confirm PC stays a target.
 
 ---
-
-## Legacy story (superseded, kept for reference)
-
-### Old story (Paliwal / Diwan)
-
-- **Real history (base):** In 1825 the Paliwal Brahmins of Kuldhara (84 villages) left in a single night. Nobody saw them go.
-  Folklore says Diwan Salim Singh of Jaisalmer crushed them with lagaan (tax) and wanted the mukhiya's daughter.
-  Before leaving they cursed the land: "Whoever settles here will be ruined."
-- **Player:** A Paliwal descendant who comes to Kuldhara with Dadi's diary. The gate seals behind them and night falls.
-- **Goal:** Learn what happened that night and where the villagers went.
-- **Twist (final chapter):** The player thinks lighting the diyas frees the villagers' souls. In fact the curse was a
-  prison for Diwan Salim Singh's soul, and the player is breaking it. First hint at the end of Chapter 1: a man's voice
-  at the haveli says "Shukriya... now come inside". The hidden message at the square warns: "HAVELI MAT JAANA".
-- **Disclaimer to show in game:** "Inspired by folklore." The Chudail and the twist are fiction. The Paliwals are
-  always shown as victims and heroes, never as villains.
-
-### Old gameplay (Chapter 1 "Khaali Gaon": built and playable)
-
-1. Enter through the south gate. Find **4 diyas**: Chaupal (square), Bazaar (shop), Temple, Cursed Well. Map markers show them.
-2. Each diya tells part of the story (toast + Journal).
-3. **Torch (F):** normal light.
-4. **Diya-mode (Q / candle button):** warm light that shows the village of 1825 (red messages on the ground; the bazaar
-   diya exists only in this mode). It runs on about 25 s of oil, and while it burns the Chudail comes 4x sooner and spots you from further away.
-5. **Chudail:** stalks, watches, vanishes, then hunts on sight. If she catches you, retry from the last diya.
-6. **Survive:** sprint (faster than her while stamina lasts), or hide in a thick bush **with the torch off**.
-   If she is more than 10 m away, she loses you.
-7. The last diya starts a chase. Run to the haveli (north) to reach "Chapter 1 Complete".
-
-### Old chapter plan
-
-| # | Chapter | Content |
-|---|---------|---------|
-| 1 | Khaali Gaon | Done (above) |
-| 2 | Lagaan | Diwan's oppression, avoid the soldiers' shadows |
-| 3 | Mukhiya ki Beti | Inside the haveli, the Chudail's secret |
-| 4 | Sukha Kuan | Baori water-channel puzzle (Baori diya already placed, inactive) |
-| 5 | Shraap | Final chase, 3 endings + secret ending (84 hidden diyas) |
 
 ## Project layout (restructured 2026-12-10)
 
@@ -267,24 +226,6 @@ houses under 15k.
 
 **2. Rajasthani village well (kuan)**
 > A single old Rajasthani village well from the Thar desert, round raised platform built of yellow Jaisalmer sandstone blocks, two carved sandstone pillars on opposite sides holding a stone crossbeam with an iron pulley wheel, frayed rope, worn steps up to the rim, cracks and sand in the joints, abandoned for 200 years, isolated object centered, full view, 3/4 angle, plain light grey background, soft even studio lighting, no shadows, no text, photorealistic PBR textures, game asset
-
-**3. Paliwal villager man (1825), for ghost silhouettes**
-> Full body of a Rajasthani village man from the early 1800s, Paliwal Brahmin, white dhoti and kurta, red-orange turban, thin build, barefoot, neutral A-pose, arms slightly away from the body, facing camera, plain light grey background, soft even lighting, no shadows, no text, realistic, game character
-
-**4. Paliwal villager woman (1825)**
-> Full body of a Rajasthani village woman from the early 1800s, ghagra skirt and odhni veil in faded red and ochre, silver anklets and bangles, barefoot, neutral A-pose, arms slightly away from the body, facing camera, plain light grey background, soft even lighting, no shadows, no text, realistic, game character
-
-**5. Diwan Salim Singh (fictional depiction, Chapter 2+)**
-> Full body of a stern 19th-century Rajput court minister, rich dark maroon angrakha robe with gold embroidery, jeweled turban, thick moustache, sword at the waist, cold expression, neutral A-pose, facing camera, plain light grey background, soft even lighting, no shadows, no text, realistic, game character
-
-**6. Mukhiya's daughter (Chapter 3)**
-> Full body of a young Rajasthani village woman from the early 1800s, simple ochre ghagra and maroon odhni covering her head, silver jewellery, gentle sad face, barefoot, neutral A-pose, facing camera, plain light grey background, soft even lighting, no shadows, no text, realistic, game character
-
-**7. Lagaan ledger (bahi-khata)**
-> A single old Indian red cloth-bound bahi-khata account ledger tied with a cotton string, thick yellowed pages, ink stains, frayed edges, lying closed, isolated object centered, 3/4 top angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
-
-**8. Dadi's diary**
-> A single old leather-bound personal diary, worn brown cover, loose yellowed pages sticking out, a faded marigold flower pressed inside, closed, isolated object centered, 3/4 top angle, plain light grey background, soft even lighting, no shadows, no text, photorealistic PBR textures, game asset
 
 ### New story models, P1 (Prologue + Chapter 1 vertical slice)
 
