@@ -1017,32 +1017,31 @@ public static class KuldharaLevelBuilder
         var veg = Group("Vegetation", p);
         System.Func<float, float, Vector3> W = (x, z) => new Vector3(x, Height(x, z), z);
 
-        // 1) Approach corridor: broken walls and thickets close both sides; dead trees crowd behind them.
-        for (float z = -126; z <= -97; z += 4.2f)
+        // 1) Entrance neck: z -120..-97, clear width ~4 m. Solid kit walls at x=+-2.2, ruins/thickets/trees stacked behind so nothing peeks over.
+        const float hw = 2.8f;
+        for (float z = -122; z <= -96; z += 4f)
             foreach (int s in new[] { -1, 1 })
             {
-                float x = s * F(6.2f, 7.4f);
                 if (s == 1 && z > -110 && z < -100) continue; // opening of the stone-gate branch
-                switch (rng.Next(4))
-                {
-                    case 0: P("Kit_Wall_4m_Broken", p, W(x, z), 90 + F(-6, 6)); break;
-                    case 1: Prop("WallRuin", p, V(x, z), 90 + F(-8, 8), 1f, Col.Box); break;
-                    case 2: Prop(rng.Next(2) == 0 ? "Fence_Broken_A" : "Fence_Broken_B", p, V(x, z), 90 + F(-8, 8), 1.1f, Col.Box); break;
-                    default: Prop("Bush_Thicket", veg, V(x, z), F(0, 360), F(0.7f, 0.95f), Col.Trunk); break;
-                }
-                Scatter(veg, V(x + s * F(2.5f, 5f), z + F(-1.5f, 1.5f)));
+                P("Kit_Wall_4m", p, W(s * hw, z), 90);
+                float bx = s * F(5.2f, 6.4f);
+                if (rng.Next(2) == 0) Prop("WallRuin", p, V(bx, z + F(-1, 1)), 90 + F(-10, 10), 1f, Col.Box);
+                else Prop(rng.Next(2) == 0 ? "DeadTree_A" : "DeadTree_B", veg, V(bx, z), F(0, 360), F(1.1f, 1.4f), Col.Trunk);
+                Prop("Bush_Thicket", veg, V(s * F(3.6f, 4.6f), z + F(-1, 1)), F(0, 360), F(0.8f, 1f), Col.Trunk);
+                Scatter(veg, V(s * F(7f, 10f), z + F(-2, 2)));
             }
+        // Arrival mouth: two ruins flank the neck start so the road visibly funnels from the jeep area.
+        P("Kit_Wall_4m_Broken", p, W(-4.4f, -124), 60);
+        P("Kit_Wall_4m", p, W(4.4f, -124), 120);
 
-        // 2) S-bend: two staggered blockers so the gate stays hidden until about z=-108.
-        P("Kit_Wall_4m_Broken", p, W(2.6f, -117), 80);
-        Prop("Bush_Thicket", veg, V(4.2f, -117), 0, 0.9f, Col.Trunk);
-        Prop("DeadTree_B", veg, V(4.8f, -119), 40, 1.3f, Col.Trunk);
-        Prop("Cart_Abandoned", p, V(-2.8f, -111), 100, 0.9f, Col.Box);
-        Prop("Bush_Thicket", veg, V(-4.2f, -112.5f), 0, 0.85f, Col.Trunk);
-        Prop("DeadTree_A", veg, V(-4.6f, -114.5f), 120, 1.35f, Col.Trunk);
+        // 2) S-bend: staggered full walls, 2 m gaps. Gate is hidden until the second gap (~z=-108).
+        P("Kit_Wall_4m", p, W(-1.4f, -116), 0);   // blocks west+centre, gap east
+        P("Kit_Wall_4m", p, W(1.4f, -110.5f), 0); // blocks east+centre, gap west
+        Prop("ClayPots", p, V(1.4f, -114.5f), 20, 1f, Col.None);
+        Prop("Wood_Debris", p, V(-1.4f, -108.5f), 70, 1f, Col.None);
 
         // 3) Stone-gate branch: a walled dead-end lane (Kabir's voice).
-        for (float x = 8f; x <= 13f; x += 4f)
+        for (float x = 4f; x <= 13f; x += 4f)
             foreach (float z in new[] { -102.6f, -107.4f })
                 P("Kit_Wall_4m", p, W(x, z), 0);
         Prop("Bush_Dry", veg, V(18.5f, -102f), 0, 1.1f, Col.None);
