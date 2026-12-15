@@ -7736,7 +7736,7 @@ Transform:
   m_GameObject: {fileID: 81146377}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 446, y: 40.093506, z: 254}
+  m_LocalPosition: {x: 439, y: 40.147045, z: 250}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7756,15 +7756,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StoryTrigger
   id: PROLOGUE_KABIR_VOICE_HEARD
   requiresKey: 
-  delay: 2.5
-  toast: '"Bhai... idhar aa..."  It sounds like Kabir. It came from behind the gate.'
-  objective: 
-  clip: {fileID: 0}
+  delay: 0.5
+  toast: '"Bhai... tu aa gaya?"  It sounds like Kabir. It came from behind the gate.'
+  objective: Open the gate.
+  clip: {fileID: 8300000, guid: 829dcc1cbde9a3247b325e3ffb2f6f53, type: 3}
   checkpoint: 1
-  show:
-  - {fileID: 1452901709}
+  show: []
   hide: []
-  hideShowAfter: 8
+  hideShowAfter: 0
   lockDoors: []
   unlockAfterHide: 0
   onFire:
@@ -7789,7 +7788,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 5, y: 3, z: 5}
+  m_Size: {x: 5, y: 3, z: 4.4}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &81814918
 PrefabInstance:
@@ -36612,7 +36611,7 @@ MonoBehaviour:
   requiresKey: 
   delay: 0
   toast: Kuldhara. Nobody has lived here for two hundred years.
-  objective: Find Kabir. Search the houses.
+  objective: Continue down the street.
   clip: {fileID: 0}
   checkpoint: 1
   show: []
@@ -36622,7 +36621,19 @@ MonoBehaviour:
   unlockAfterHide: 0
   onFire:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 358136197}
+        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+        m_MethodName: AddKey
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: prologue:inside
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!65 &353143244
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -36914,6 +36925,65 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.4591913, y: 2.087468, z: 1.1669135}
   m_Center: {x: 0.037480235, y: 0.8937339, z: -0.01723528}
+--- !u!1 &356585204
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 356585206}
+  - component: {fileID: 356585205}
+  m_Layer: 0
+  m_Name: T_PROLOGUE_GATE_OPENED
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &356585205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 356585204}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4273f882adbed8441a22065996a5cc69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StoryTrigger
+  id: PROLOGUE_GATE_OPENED
+  requiresKey: 
+  delay: 0.8
+  toast: Nobody is there.
+  objective: Go back to the street.
+  clip: {fileID: 0}
+  checkpoint: 1
+  show: []
+  hide: []
+  hideShowAfter: 0
+  lockDoors: []
+  unlockAfterHide: 0
+  onFire:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!4 &356585206
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 356585204}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 446, y: 38.67336, z: 251}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1262082776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &358136196
 GameObject:
   m_ObjectHideFlags: 0
@@ -36963,6 +37033,7 @@ MonoBehaviour:
   toastText: {fileID: 2130049865}
   toastTime: 3
   objectiveShowTime: 5
+  chapter1Start: {fileID: 1449570417}
   journalText: {fileID: 852641714}
 --- !u!4 &358136198
 Transform:
@@ -65487,7 +65558,19 @@ MonoBehaviour:
   range: 45
   onPhotographed:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 358136197}
+        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+        m_MethodName: PrologueBeat
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: photo
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1001 &629090116
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -69253,7 +69336,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Pickup
   onInteract:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 358136197}
+        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+        m_MethodName: PrologueBeat
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: recording
+          m_BoolArgument: 0
+        m_CallState: 2
   kind: 4
   id: rec_kabir_invite
   title: Kabir's recording
@@ -69267,7 +69362,7 @@ MonoBehaviour:
     (a temple bell, faint, in the
     background)'
   batterySeconds: 90
-  clip: {fileID: 0}
+  clip: {fileID: 8300000, guid: 1fbeaa3e4af353a4bb2150af7baf938a, type: 3}
 --- !u!1001 &677210655
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -98494,19 +98589,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 426
+      value: 430
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.0021972656
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 251.5
+      value: 283
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.7071068
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalRotation.x
@@ -98514,7 +98609,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.7071068
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 919876981637782807, guid: 0d9c091d15c1c4741b01d581c5b22d67, type: 3}
       propertyPath: m_LocalRotation.z
@@ -107546,6 +107641,100 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1086625635}
   m_CullTransparentMesh: 1
+--- !u!1 &1087283154
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1087283155}
+  - component: {fileID: 1087283157}
+  - component: {fileID: 1087283156}
+  m_Layer: 0
+  m_Name: T_PROLOGUE_SILHOUETTE_STREET
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1087283155
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1087283154}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 433.6, y: 40.137363, z: 250}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1262082776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1087283156
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1087283154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4273f882adbed8441a22065996a5cc69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StoryTrigger
+  id: PROLOGUE_SILHOUETTE_STREET
+  requiresKey: story:PROLOGUE_GATE_OPENED
+  delay: 0
+  toast: 
+  objective: 
+  clip: {fileID: 0}
+  checkpoint: 1
+  show:
+  - {fileID: 1452901709}
+  hide: []
+  hideShowAfter: 7
+  lockDoors: []
+  unlockAfterHide: 0
+  onFire:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1511616732}
+        m_TargetAssemblyTypeName: StoryTrigger, Assembly-CSharp
+        m_MethodName: Fire
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+--- !u!65 &1087283157
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1087283154}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.4, y: 3, z: 4.4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &1087433181
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -120834,7 +121023,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Door
   onInteract:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 356585205}
+        m_TargetAssemblyTypeName: StoryTrigger, Assembly-CSharp
+        m_MethodName: Fire
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   keyId: house_key
   openAngle: 100
   swingTime: 0.6
@@ -127700,6 +127901,10 @@ Transform:
   - {fileID: 81146378}
   - {fileID: 41652742}
   - {fileID: 966636476}
+  - {fileID: 356585206}
+  - {fileID: 1511616733}
+  - {fileID: 1087283155}
+  - {fileID: 1449570417}
   m_Father: {fileID: 338106152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1263252757
@@ -136311,7 +136516,7 @@ MonoBehaviour:
   id: PROLOGUE_FIRST_SILHOUETTE
   requiresKey: 
   delay: 0
-  toast: ...Someone is standing at the end of the street.
+  toast: 
   objective: 
   clip: {fileID: 0}
   checkpoint: 1
@@ -147429,6 +147634,37 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -817218500574637733, guid: f0b0895cfc0bff943b516018a5295b4d, type: 3}
+--- !u!1 &1449570416
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1449570417}
+  m_Layer: 0
+  m_Name: Ch1_Start
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1449570417
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1449570416}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 430, y: 38.85188, z: 267}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1262082776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1450113578
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -153290,6 +153526,77 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f8338f1e6f5d9834b8fe380a5291fbe7, type: 3}
   m_PrefabInstance: {fileID: 1510140566}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1511616731
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1511616733}
+  - component: {fileID: 1511616732}
+  m_Layer: 0
+  m_Name: T_PROLOGUE_END
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1511616732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1511616731}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4273f882adbed8441a22065996a5cc69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StoryTrigger
+  id: PROLOGUE_END
+  requiresKey: 
+  delay: 5
+  toast: 
+  objective: 
+  clip: {fileID: 0}
+  checkpoint: 1
+  show: []
+  hide: []
+  hideShowAfter: 0
+  lockDoors: []
+  unlockAfterHide: 0
+  onFire:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 358136197}
+        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+        m_MethodName: EndPrologue
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+--- !u!4 &1511616733
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1511616731}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 38.734375, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1262082776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1513437554
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -212250,6 +212557,18 @@ MonoBehaviour:
           m_FloatArgument: 0
           m_StringArgument: 
           m_BoolArgument: 1
+        m_CallState: 2
+      - m_Target: {fileID: 358136197}
+        m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
+        m_MethodName: PrologueBeat
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: camera
+          m_BoolArgument: 0
         m_CallState: 2
   kind: 3
   id: aarav_camera

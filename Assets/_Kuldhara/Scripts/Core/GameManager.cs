@@ -33,6 +33,9 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float toastTime = 3f;
     [SerializeField] private float objectiveShowTime = 5f;
 
+    [Header("Story")]
+    [SerializeField] private Transform chapter1Start; // where the player wakes after the prologue black cut
+
     [Header("Inventory / Journal")]
     [SerializeField] private TMP_Text journalText;
 
@@ -128,6 +131,38 @@ public class GameManager : MonoBehaviour
 
     // ---- Objectives ----
     private string customObjective;
+    // Prologue objectives run in story order whichever pickup the player reaches first; the gate ("prologue:inside") ends the chain.
+    public void PrologueBeat(string beat)
+    {
+        if (HasKey("prologue:inside")) return;
+        AddKey("prologue:" + beat);
+        SetObjective(!HasKey("prologue:camera") ? "Collect the camera equipment from the jeep."
+            : !HasKey("prologue:photo") ? "Photograph the village entrance."
+            : !HasKey("prologue:recording") ? "Listen to Kabir's last audio recording."
+            : "Find a way into the village.");
+    }
+
+    // Silhouette sighted: hard cut to black, "chapter ends", then Chapter 1 begins inside the village.
+    public void EndPrologue() { if (!over) StartCoroutine(EndPrologueRoutine()); }
+
+    private IEnumerator EndPrologueRoutine()
+    {
+        player.enabled = false;
+        if (screenFade) yield return Fade(screenFade, screenFade.alpha, 1f, 0.1f);
+        yield return new WaitForSecondsRealtime(4f);
+        if (chapter1Start)
+        {
+            var cc = player.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            player.transform.SetPositionAndRotation(chapter1Start.position, chapter1Start.rotation);
+            if (cc) cc.enabled = true;
+            SetCheckpoint(chapter1Start.position);
+        }
+        SetObjective("Explore the abandoned houses.");
+        player.enabled = true;
+        if (screenFade) yield return Fade(screenFade, 1f, 0f, 2f);
+    }
+
     public void SetCheckpoint(Vector3 at) => checkpoint = at;
     public void SetObjective(string text) { customObjective = text; RefreshUI(); }
     public bool StoryDone(string id) => keys.Contains("story:" + id);
@@ -170,7 +205,7 @@ public class GameManager : MonoBehaviour
     {
         bool has = !string.IsNullOrEmpty(customObjective);
         questTitle.text = has ? "NEW OBJECTIVE" : "OBJECTIVE";
-        questBody.text = has ? customObjective : "Find a way into the village.";
+        questBody.text = has ? customObjective : "Collect the camera equipment from the jeep.";
         string objective = questTitle.text + questBody.text;
         if (objective != lastObjective) { lastObjective = objective; objectiveTimer = objectiveShowTime; }
 
