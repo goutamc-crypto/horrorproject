@@ -1040,19 +1040,38 @@ public static class KuldharaLevelBuilder
         Prop("ClayPots", p, V(1.4f, -114.5f), 20, 1f, Col.None);
         Prop("Wood_Debris", p, V(-1.4f, -108.5f), 70, 1f, Col.None);
 
-        // 3) Stone-gate branch: a walled dead-end lane (Kabir's voice).
-        for (float x = 4f; x <= 13f; x += 4f)
+        // 3) Stone-gate lane: walled lane ends in a 1.7 m door; behind it an empty yard (Kabir's voice, "nobody is there").
+        for (float x = 4f; x <= 24f; x += 4f)
             foreach (float z in new[] { -102.6f, -107.4f })
                 P("Kit_Wall_4m", p, W(x, z), 0);
-        Prop("Bush_Dry", veg, V(18.5f, -102f), 0, 1.1f, Col.None);
-        Prop("DeadTree_Snag", veg, V(19f, -108f), 20, 1.2f, Col.Trunk);
-        Prop("ClayPots", p, V(12.5f, -104.4f), 25, 1f, Col.None);
+        P("Kit_Wall_4m", p, W(16.5f, -107.35f), 90); // end wall, gap z -105.35..-103.65
+        P("Kit_Wall_4m", p, W(16.5f, -101.65f), 90);
+        P("Kit_Wall_4m", p, W(26.2f, -106.6f), 90);  // yard back wall
+        P("Kit_Wall_4m", p, W(26.2f, -103.4f), 90);
+        var hingeSrc = GameObject.Find("Door_Hinge");
+        if (hingeSrc)
+        {
+            var d = Object.Instantiate(hingeSrc, p);
+            d.name = "StoneGate_Door";
+            d.transform.position = root.TransformPoint(W(16.5f, -103.65f));
+            d.transform.rotation = Quaternion.Euler(0, 270, 0);
+            d.transform.localScale = new Vector3(1.7f, 1, 1); // panel width runs along local x
+        }
+        var oldGate = GameObject.Find("StoneGate"); // prop gate leaf: lean it against the yard wall instead of blocking the doorway
+        if (oldGate) oldGate.transform.position = root.TransformPoint(W(24f, -106.4f));
+        Prop("ClayPots", p, V(21f, -104f), 25, 1f, Col.None);
+        Prop("Bush_Dry", veg, V(23f, -103.4f), 0, 1.1f, Col.None);
+        Prop("DeadTree_Snag", veg, V(30f, -105f), 20, 1.2f, Col.Trunk);
 
         // 4) Gate frontage: two houses seal the street sides, the west one has the window of the first sighting.
         windowHouse = true;
         var w = Block(p, V(-8, -85.5f), 90, 2, 2, 2, true);
         windowHouse = false;
         w.name = "House_WindowSighting";
+        var wl = new GameObject("Window_Backlight").AddComponent<Light>(); // dim warm glow behind the doorway so the silhouette reads against it
+        wl.transform.SetParent(w.transform, true);
+        wl.transform.position = root.TransformPoint(new Vector3(-7.6f, 4.6f, -87.5f));
+        wl.type = LightType.Point; wl.color = new Color(1f, 0.62f, 0.35f); wl.intensity = 1.6f; wl.range = 6f; wl.shadows = LightShadows.None;
         Block(p, V(8, -85.5f), 270, 2, 2, 2, true);
         foreach (int s in new[] { -1, 1 })
         {
