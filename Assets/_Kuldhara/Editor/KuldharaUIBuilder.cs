@@ -68,6 +68,9 @@ public static class KuldharaUIBuilder
         Place(prompt.rectTransform, new Vector2(.5f, 0), new Vector2(0, 250), new Vector2(700, 50));
         var promptGroup = Group(prompt.rectTransform, 0f);
 
+        var aim = Img("AimDot", hud, SprCircle, A(OffWhite, .8f)); // centre reticle so the player knows where interaction aims
+        Place(aim.rectTransform, new Vector2(.5f, .5f), Vector2.zero, new Vector2(8, 8));
+
         var battery = Rect("Battery", hud);
         Place(battery, new Vector2(1, 0), new Vector2(-48, 390), new Vector2(220, 36));
         var batGroup = Group(battery, 0f);
