@@ -32,9 +32,9 @@ Material:
     m_Colors:
     - _CloudColor: {r: 0.02, g: 0.025, b: 0.04, a: 1}
     - _HaloColor: {r: 0.21999997, g: 0.29999998, b: 0.45, a: 1}
-    - _Horizon: {r: 0.045, g: 0.06, b: 0.09, a: 1}
+    - _Horizon: {r: 0.12, g: 0.14, b: 0.19, a: 1}
     - _MoonColor: {r: 0.86, g: 0.9, b: 1, a: 1}
-    - _MoonDir: {r: -0.45677277, g: 0.40673667, b: 0.7911535, a: 0}
+    - _MoonDir: {r: 0.33302778, g: 0.6156615, b: 0.71418047, a: 0}
     - _Zenith: {r: 0.008, g: 0.012, b: 0.028, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,12 +1,12 @@
 using UnityEngine;
 
-// The Chudail. Keep this object inactive in the scene. Hidden most of the time; shows herself at a distance (watching or
-// wandering), vanishes once you look away, and hunts on detection or when a relic is taken. Passes through walls by design.
+// The Silent One (Kabir under the curse); to be driven by the scripted horror director. Keep inactive in the scene. Hidden most of the time; shows himself at a distance (watching or
+// wandering), vanishes once you look away, and hunts on detection or when a story trigger starts a chase. Passes through walls by design.
 public class GhostChaser : MonoBehaviour
 {
     private enum State { Hidden, Watch, Stalk, Notice, Chase, Attack }
 
-    // Root speed of Walk.anim / Run.anim: animator speed scales from these so her feet don't slide.
+    // Root speed of Walk.anim / Run.anim: animator speed scales from these so his feet don't slide.
     private const float WalkClipSpeed = 0.54f, RunClipSpeed = 2.54f;
     private const int Everything = ~0;
 
@@ -14,6 +14,8 @@ public class GhostChaser : MonoBehaviour
     [SerializeField] private float chaseTime = 20f;
     [SerializeField] private float spawnDistance = 25f;
     [SerializeField] private float catchDistance = 1.6f;
+    [Tooltip("Optional authored chase: spawn at the first point and follow the points behind the player instead of cutting through walls.")]
+    [SerializeField] private Transform[] route;
 
     [Header("Stalking")]
     [SerializeField] private float walkSpeed = 0.7f;
@@ -25,7 +27,7 @@ public class GhostChaser : MonoBehaviour
     [Header("Camera / hiding")]
     [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("diyaLure")] private float recordLure = 4f;          // hidden timer runs this much faster while Aarav films
     [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("diyaDetectScale")] private float recordDetectScale = 1.6f; // the record light carries further in the dark
-    [SerializeField] private float loseDistance = 10f;     // hide while she is further than this and the chase breaks off
+    [SerializeField] private float loseDistance = 10f;     // hide while he is further than this and the chase breaks off
 
     private State state;
     private PlayerController targetPlayer;
@@ -41,6 +43,8 @@ public class GhostChaser : MonoBehaviour
     private AudioSource loop;
     private float stepDistance, vocalTimer;
     private Quaternion jerk = Quaternion.identity, jerkTarget = Quaternion.identity;
+    private int routeIndex, playerSegment;
+    private bool caught, retryPending; // caught on an authored chase: Retry runs it again from the start
 
     private void Awake()
     {
@@ -58,7 +62,7 @@ public class GhostChaser : MonoBehaviour
         loop.maxDistance = 45f;
     }
 
-    // Quiet between-relic phase: occasional sightings, no threat unless she notices the player.
+    // Quiet phase: occasional sightings, no threat unless he notices the player.
     public void StartStalk(Transform player)
     {
         Wake(player);
@@ -69,14 +73,30 @@ public class GhostChaser : MonoBehaviour
     public void StartChase(Transform player)
     {
         Wake(player);
-        transform.position = player.position - player.forward * spawnDistance;
+        routeIndex = playerSegment = 0;
+        transform.position = HasRoute ? route[0].position : player.position - player.forward * spawnDistance;
         SnapToGround();
         HorrorAudio.Instance.Play3D(HorrorAudio.Instance.detect, transform.position, 1f, 60f);
         BeginChase(chaseTime);
     }
 
+    // Chapter chases each author their own path: the route is the children of this transform, in order.
+    public void UseRoute(Transform path)
+    {
+        route = new Transform[path.childCount];
+        for (int i = 0; i < route.Length; i++) route[i] = path.GetChild(i);
+    }
+
+    // Called by GameManager.Retry: restarts an authored chase the player was caught in (its story trigger is one-shot).
+    public void RetryChase(Transform player)
+    {
+        if (retryPending) StartChase(player);
+    }
+
     public void Stop()
     {
+        retryPending = caught && HasRoute;
+        caught = false;
         if (heldPlayer)
         {
             cam.transform.localRotation = heldCamRotation;
@@ -254,13 +274,35 @@ public class GhostChaser : MonoBehaviour
         chaseClock += Time.deltaTime;
         float pace = speed * (1f + 0.15f * Mathf.Sin(chaseClock * 2.3f));
         anim.speed = pace / RunClipSpeed;
-        Face(target.position, 240f);
-        Move(to.normalized, pace);
+        Vector3 goal = ChaseGoal();
+        Face(goal, 240f);
+        Move(Flat(goal - transform.position).normalized, pace);
+    }
+
+    private bool HasRoute => route != null && route.Length > 0;
+
+    // Next route point until he has caught up to the player's stretch of route, then straight for the player.
+    private Vector3 ChaseGoal()
+    {
+        if (!HasRoute) return target.position;
+        while (routeIndex < route.Length && Flat(route[routeIndex].position - transform.position).magnitude < 0.6f) routeIndex++;
+        // Player progress only moves forward, so a node behind a wall can never pull him through it.
+        while (playerSegment < route.Length - 2 && SegmentDistance(target.position, playerSegment + 1) < SegmentDistance(target.position, playerSegment)) playerSegment++;
+        return routeIndex <= playerSegment ? route[routeIndex].position : target.position;
+    }
+
+    private float SegmentDistance(Vector3 p, int i)
+    {
+        Vector3 a = Flat(route[i].position), b = Flat(route[Mathf.Min(i + 1, route.Length - 1)].position), q = Flat(p);
+        Vector3 ab = b - a;
+        float t = ab.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(q - a, ab) / ab.sqrMagnitude) : 0f;
+        return (a + ab * t - q).magnitude;
     }
 
     private void BeginAttack()
     {
         state = State.Attack;
+        caught = true;
         timer = attackTime;
         loop.Stop();
         HorrorAudio.Instance.Play2D(HorrorAudio.Instance.attack, 1f);
@@ -269,7 +311,7 @@ public class GhostChaser : MonoBehaviour
         heldPlayer.enabled = false;
         heldCamRotation = cam.transform.localRotation;
         anim.speed = 1.2f;
-        anim.CrossFadeInFixedTime("Attack", 0.1f, 0, 0.3f); // ends before the clip's deep crouch, so she stays upright in your face
+        anim.CrossFadeInFixedTime("Attack", 0.1f, 0, 0.3f); // ends before the clip's deep crouch, so he stays upright in your face
     }
 
     private void UpdateAttack()
@@ -286,7 +328,7 @@ public class GhostChaser : MonoBehaviour
     private void LateUpdate()
     {
         if (state == State.Hidden) return;
-        if (state == State.Attack) { head.rotation = HeadLook(1f) * head.rotation; return; } // her face fills the screen
+        if (state == State.Attack) { head.rotation = HeadLook(1f) * head.rotation; return; } // his face fills the screen
 
         // Sudden, wrong-looking head snaps layered on top of the animation.
         jerkTimer -= Time.deltaTime;
@@ -302,11 +344,11 @@ public class GhostChaser : MonoBehaviour
         head.rotation = look * jerk * head.rotation;
     }
 
-    // World-space turn that points her face at the player's camera.
+    // World-space turn that points his face at the player's camera.
     private Quaternion HeadLook(float weight) =>
         Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(head.rotation * faceAxis, cam.transform.position - head.position), weight);
 
-    // A random whisper or laugh at spaced-out intervals, so her voice stays a surprise.
+    // A random whisper at spaced-out intervals, so his voice stays a surprise.
     private void UpdateVocals()
     {
         vocalTimer -= Time.deltaTime;
@@ -369,16 +411,17 @@ public class GhostChaser : MonoBehaviour
     private float GroundY(Vector3 at)
     {
         Terrain t = Terrain.activeTerrain;
-        float terrainY = t ? t.SampleHeight(at) + t.transform.position.y : target.position.y;
+        float terrainY = t && t.isActiveAndEnabled ? t.SampleHeight(at) + t.transform.position.y : target.position.y;
+        if (target.position.y < terrainY - 5f) terrainY = target.position.y; // pocket sets under the map (underground): ignore the surface
         Vector3 from = new Vector3(at.x, Mathf.Max(terrainY, target.position.y) + 1.5f, at.z);
         return Physics.Raycast(from, Vector3.down, out RaycastHit hit, 8f, Everything, QueryTriggerInteraction.Ignore) ? hit.point.y : terrainY;
     }
 
-    // Ray runs eye -> her because it starts inside the player's capsule, which queries ignore.
+    // Ray runs eye -> him because it starts inside the player's capsule, which queries ignore.
     private bool HasLineOfSight(Vector3 feet) =>
         !Physics.Linecast(cam.transform.position, feet + Vector3.up * 1.5f, Everything, QueryTriggerInteraction.Ignore);
 
-    // Somewhere the player can see, ahead of them; prefers beside cover so she seems to step out from behind it.
+    // Somewhere the player can see, ahead of them; prefers beside cover so he seems to step out from behind it.
     private bool FindSpot(float minDistance, float maxDistance, out Vector3 spot)
     {
         Vector3 forward = Flat(cam.transform.forward).normalized;

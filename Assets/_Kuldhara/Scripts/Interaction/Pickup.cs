@@ -13,8 +13,9 @@ public class Pickup : Interactable
     [SerializeField, TextArea(2, 6)] private string text;
     [SerializeField] private float batterySeconds = 90f;
     [SerializeField] private AudioClip clip; // Recording only
+    [SerializeField] private string prompt; // overrides the default prompt (e.g. "Place the anklet")
 
-    public override string Prompt => kind == Kind.Recording ? "Play recording" : "Pick up";
+    public override string Prompt => !string.IsNullOrEmpty(prompt) ? prompt : kind == Kind.Recording ? "Play recording" : "Pick up";
 
     protected override void Interact()
     {

@@ -17,6 +17,8 @@ public class StoryTrigger : MonoBehaviour
     [SerializeField] private float hideShowAfter; // >0: 'show' objects vanish again after this many seconds (silhouette sighting)
     [SerializeField] private Door[] lockDoors;
     [SerializeField] private bool unlockAfterHide; // doors re-open when the 'show' objects vanish (escape beat)
+    [SerializeField] private Transform lookAt; // the player's view is pulled onto this (head height) so the beat can't be missed
+    [SerializeField] private float lookTime = 2f;
     [SerializeField] private UnityEvent onFire;
 
     private bool busy;
@@ -48,6 +50,7 @@ public class StoryTrigger : MonoBehaviour
         foreach (var d in lockDoors) if (d) d.Lock("sealed");
         foreach (var g in hide) if (g) g.SetActive(false);
         foreach (var g in show) if (g) g.SetActive(true);
+        if (lookAt) { var p = FindFirstObjectByType<PlayerController>(); if (p) p.FocusOn(lookAt.position + Vector3.up * 2f, lookTime); }
         onFire?.Invoke();
         if (hideShowAfter > 0f)
         {

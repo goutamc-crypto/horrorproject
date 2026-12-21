@@ -384,8 +384,30 @@ public class PlayerController : MonoBehaviour
     }
 #endif
 
+    // Scripted glance for story beats: the view eases onto a point, holds, then the player has it back.
+    private Vector3 focusPoint;
+    private float focusUntil;
+
+    public void FocusOn(Vector3 point, float seconds)
+    {
+        focusPoint = point;
+        focusUntil = Time.time + seconds;
+    }
+
     private void RotateView()
     {
+        if (Time.time < focusUntil && cameraRoot != null)
+        {
+            Vector3 d = focusPoint - cameraRoot.position;
+            float ease = 1f - Mathf.Exp(-4f * Time.deltaTime);
+            yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, ease);
+            pitch = Mathf.Lerp(pitch, Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, minPitch, maxPitch), ease);
+            smoothLookDelta = targetLookDelta = Vector2.zero;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            cameraRoot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            return;
+        }
+
         float smoothing = 1f - Mathf.Exp(-lookSmoothing * Time.deltaTime);
         smoothLookDelta = Vector2.Lerp(smoothLookDelta, targetLookDelta, smoothing);
 

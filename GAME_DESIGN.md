@@ -1,7 +1,9 @@
-# Kuldhara: The Last Silence - Horror Game (Unity, Mobile-first + PC)
+# The Curse of Kuldhara - Horror Game (Unity, Mobile-first)
 
-First-person horror game based on the real abandoned village of Kuldhara, Jaisalmer (Rajasthan).
+First-person horror game set in the abandoned village of Kuldhara, Jaisalmer (Rajasthan). Fictional supernatural story inspired by folklore; never present it as history.
 Main scene: `Assets/_Kuldhara/Scenes/GameScene.unity`.
+
+**Story authority:** `Docs/STORY_CANON.md` (final, 2026-12-17). It overrides anything in this file. The old story ("Kuldhara: The Last Silence") is archived in `Docs/_Archive/` and must not be used.
 
 ## Status legend
 
@@ -9,79 +11,67 @@ Main scene: `Assets/_Kuldhara/Scenes/GameScene.unity`.
 
 ---
 
-## 1. Story overview (NEW canon: "Kuldhara: The Last Silence")
+## 1. Story overview (canon: `Docs/STORY_CANON.md`)
 
-Source: `Kuldhara_The_Last_Silence_Story.md` (Downloads, Dec 2026).
-
-- **Genre:** psychological + supernatural survival horror, **first person only**, no combat, no weapons.
-- **Setting:** Kuldhara, present day. Prologue + 6 chapters + ending + post-credit scene. Tagline: *"Some villages are abandoned. Some are waiting."*
-- **Premise:** Aarav Mehta, a documentary filmmaker, follows a recording from his missing brother Kabir ("Bhai... yahan koi rehta hai... Agar meri awaaz sunai de... toh jawab mat dena", with a temple bell in the background). His jeep breaks down near the village and he goes in on foot.
-- **Truth:** 15 years ago Aarav (child) and Kabir found an underground passage. Kabir got trapped and Aarav ran. The family never spoke of it and Aarav buried the memory. The Silent One kept Kabir's voice and used it to lure Aarav back.
-- **Ending (canonical, dark):** Aarav wakes at the entrance at dawn. His camera footage shows the Silent One behind him. Kabir's voice calls: "tu sach mein Aarav hai?" His jeep-mirror reflection tilts its head and smiles. **The thing that left may not be Aarav.** Post-credit: a tourist gets Aarav's voice message "Please... yahan mat aana", and a silhouette stands far inside the village.
-- **Disclaimer (keep):** real place, fictional entity, ritual, mythology and events. Never present them as history.
+- **Genre:** first-person psychological + supernatural horror, no combat. 30-45 min. Prologue + 3 chapters + finale + ending.
+- **Premise:** Aarav comes to Kuldhara to find his younger brother Kabir, who went there to film a documentary and sent a last voice message asking Aarav to come if he stopped answering.
+- **Truth:** Kabir removed a ritual object and broke the protective seal over the Mukhiya's daughter's spirit. The curse turned Kabir into **The Silent One**; his consciousness is still inside and sometimes resists.
+- **Ending:** the ritual (anklet + temple seal + daughter's last memory) frees the daughter and restores Kabir. Dawn walk out. Twist: "Main toh tujhe sirf ek baar bula paya tha..." (sequel hook, not a failed rescue).
+- **Horror:** Scripted Horror Director only; no free-roaming monster.
 
 ## 2. Characters
 
 | Character | Role | Asset status |
 |---|---|---|
-| **Aarav Mehta** (27) | Player (FPP). Camera, flashlight, recorder | [MODIFY] `PlayerMain`; needs FPP hands + held camera [NEW] |
-| **Kabir Mehta** (23 now / child then) | Present only through recordings, photos and the entity's voice; child Kabir in Ch5 | [NEW] child model (Ch5 bed scare), voice lines |
-| **Old Watchman** | Warns Aarav, gives cryptic answers, vanishes | [MODIFY] reuse **Villager** model (fixed rig, Mixamo idle) with older material/props |
-| **The Silent One** | Only enemy. ~8 ft, very thin, long limbs, featureless face, tilted head, burnt skin, unnatural movement | [NEW] model + anims. `GhostChaser` AI reused [MODIFY]. Chudail model does **not** fit |
-| Child Aarav, father (Ch5 memories), tourist (post-credit) | Brief / silhouette | [NEW] can be silhouettes; the tourist is not seen in detail |
+| **Aarav** | Player (FPP), searching for his brother | [DONE] FPP controller |
+| **Kabir / The Silent One** | Younger brother, transformed by the curse. Very tall, very thin, long fingers, burnt surface, face obscured | [NEW] model; `SilentOne_Placeholder.prefab` meanwhile. Human Kabir for the ending [NEW] |
+| **Mukhiya's daughter (spirit)** | Victim bound to the underground chamber; helps complete the ritual | [NEW] spirit visual + voice |
+| **Salim Singh** | Backstory context only (diary). Never an enemy | text only |
 
-**Entity rules:** it does not move while the player looks at it, and it repositions when the player looks away. It imitates voices (Kabir, Aarav). Show it rarely, only as silhouettes and reflections until Ch3, with the full reveal in Ch6. Signature whisper: "Sun raha hoon...". AI states: Dormant, Observing, Stalking, Hunting, Psychological Attack, Attack.
+## 3. Chapter progression → locations
 
-## 3. Chapter progression → existing locations → mechanics
+| Part | Scenario | Beats (summary) | Location |
+|---|---|---|---|
+| **Prologue: The Arrival** | Outer | Drive, Kabir's message, vehicle stops, Kabir's clue points to the haveli, distant silhouette | South entrance, gate, first street |
+| **Ch1: The House of Memories** | Outer | Haveli, family photos puzzle → silver anklet; sightings, no chase | `HauntedHaveli` (north) |
+| **Ch2: The Forgotten Temple** | Outer | 4 memory symbols → bell → temple seal; closer encounters; first chase → underground entrance | `AncientTemple` (centre) → route to underground |
+| **Ch3: The Underground Curse** | Underground | Kabir's camera + recording; stalking, hiding, voice deception; broken-seal puzzle | Underground zone (not built) |
+| **Finale + Ending** | Underground → Outer | Daughter's truth, "Bhai... ghar chalein?", ritual, Kabir restored, dawn exit, twist | Final chamber, village exit |
 
-| Ch | Story beats | Existing location | Reuse | New work |
-|---|---|---|---|---|
-| **Prologue: The Invitation** | Jeep breaks down; collect camera; photograph the entrance; play Kabir's recording; shadow in a window disappears; Kabir's voice behind a small stone gate; open it, nobody there; tall silhouette at the end of the street; cut to black | South `Gate` + road outside + first houses of `Buildings` | `GameManager` toasts/objectives, `GhostTrigger` (gate scare), `HorrorAudio.Play3D`, Chudail_TriggerScare pattern | Jeep prop [NEW]; camera pickup + **photo mode** [NEW]; recording playback UI [NEW]; window-silhouette trigger [NEW, simple]; small stone gate (kit wall + door) [NEW]; **daytime lighting preset** [NEW] |
-| **Ch1: The Empty Streets** | Abandoned houses (half-eaten meals, broken utensils, photos, footprints); Kabir's camera with a final video showing Aarav behind Kabir; find 3 recordings; photograph evidence; unlock the sealed room; **door locks, silhouette in corner, ceiling drop, escape**; evidence that Kabir explored here | Streets, `VillageSquare`, `AbandonedShop`, `Buildings`, `Baori`, `CursedWell` (free exploration) | `ObjectiveTrigger` collect-N loop (diyas → **recordings**), map markers, journal, `GhostChaser` stalk/chase, `HidingSpot`, retry-from-checkpoint | **2–3 enterable house interiors** [NEW]; door/drawer/key interaction system [NEW]; video playback (RenderTexture/VideoPlayer) [NEW]; footprint decals [NEW]; scripted door-lock + ceiling-drop sequence [NEW] |
-| **Ch2: The House of Whispers** | Haveli; manuscript (pages missing); Watchman dialogue then vanishes; rooms, keys, missing pages; **mirror puzzles**; hidden room; **reflection smiles, hand pushes out**; staircase underground | `HauntedHaveli` (north, already the Ch1 goal) | `ObjectiveTrigger` goal, Villager model as Watchman, journal for manuscript pages | **Haveli interior** [NEW, largest environment task]: the current `Haveli` is a solid mesh with 1 collider. Mirror system (reflection camera → RT, room-only) [NEW]; mirror puzzle [NEW]; dialogue subtitles [NEW]; stair → underground transition [NEW] |
-| **Ch3: The Forgotten Temple** | Inscriptions "Uska naam mat lena. Uski awaaz ka jawab mat dena"; 4-symbol sequence puzzle; ring the bell; **all candles go out, flashlight on, entity at the entrance, head tilts, says "Ab ghar chalein?" in Aarav's voice**; passage opens | `AncientTemple` (centre of village) | `LightFlicker`, `TorchController`, `GhostChaser` (Observing), Diya model (as temple candles/lamps) | Temple sanctum interior or walled courtyard [NEW]; symbol puzzle [NEW]; bell (interact + village-wide audio) [NEW]; candle group kill [NEW, small]; passage opening animation [NEW] |
-| **Ch4: Beneath the Village** | Tunnels; belongings of missing villagers; chamber of faceless carvings with a fresh carving of Aarav's face; **battery management**; hide; environmental puzzles; **Voice Trap** (Kabir's voice from different tunnels, some false); **crawl, footsteps copy you, entity right behind, chase**; Kabir's final recording ("hum dono yahan pehle bhi aa chuke hain"); childhood photo | **None exists** | `GhostChaser` hunt/chase, `HidingSpot` (cupboards/niches), `HorrorAudio` 3D voices, collect pattern | **Underground level** [NEW], built as an additive scene; flashlight **battery** [MODIFY `TorchController`: oil logic → battery]; **crouch/crawl** [NEW in `PlayerController`]; voice-trap system [NEW]; footstep-mimic sequence [NEW]; carvings props [NEW] |
-| **Ch5: The Forgotten Memory** | Memory flashes (child running, child crying in a locked room, a man calling, a hand letting go); photos/recordings reveal the childhood visit; **Kabir on a child's bed, "tu mujhe phir chhod ke jaayega?", face becomes the entity**, distortion, chase, crawls toward the camera; entrance to final chamber | Underground memory chamber + "old haveli" (story says haveli) | Haveli interior (Ch2) re-dressed; `PastReveal` (camera/light-only visibility) for memory ghosts; Villager rig for silhouettes | Memory flashback FX (post-process + fade) [NEW]; child Kabir model [NEW]; bedroom set [NEW]; face-swap/transform moment [NEW]; entity crawl anim [NEW] |
-| **Ch6: The Last Silence** | Huge chamber, stone platform, silhouette carvings; final manuscript (entity can only be confined through a person's voice and identity); childhood truth; entity speaks in Kabir's voice; **activate ritual symbols; shaking, flicker, full reveal, multiple voices; grab; black** | Underground (Ch4 scene, end) | Ch3 symbol puzzle reused, `LightFlicker`, camera shake | Final chamber set [NEW]; full-reveal anims + grab cinematic [NEW]; multi-voice audio [NEW] |
-| **Ending + post-credit** | Dawn at the entrance; camera beside him; jeep still there; footage shows the entity behind him; phone call; jeep-mirror reflection tilts and smiles; THE END; tourist + voice message + silhouette | South `Gate` + jeep (Prologue area) | Prologue set, mirror system (Ch2), recording UI | **Dawn lighting preset** [NEW]; phone call UI [NEW]; credits [NEW]; short cinematic camera control [NEW] |
-
-**Flow:** chapters chain through `GameManager` chapter state + checkpoint save (one checkpoint per chapter start and before each chase). The overworld village stays loaded. The haveli interior and the underground are **additive scenes** loaded at their doors/stairs, so there is no loading screen mid-chapter (use async load during a short corridor).
+Full beat ledger: `STORY_MAP.md`.
 
 ## 4. Existing systems: reuse map
 
-| System | Status | New-story use |
-|---|---|---|
-| `PlayerController` FPS move, sprint/stamina, mobile joystick, `IsHidden` | [DONE] | Keep. [MODIFY] add crouch/crawl, interact raycast, head-bob tuning, FPP hands |
-| `TorchController` torch toggle, `InBeam()`, Diya-mode oil | [DONE] | Torch → flashlight with **battery** (reuse oil timer code). Diya-mode → candidate for **camera viewfinder** (see Open decisions) |
-| `GhostChaser` hidden/watch/stalk/notice/chase/attack, vanishes when looked away, NavMesh | [MODIFY] | Map onto Silent One states. Add **"freeze while observed"** rule, voice-imitation triggers, scripted hunt toggles per chapter |
-| `HidingSpot` trigger zones (bushes) | [DONE] | Reuse for cupboards, under beds, niches. [OPT] hide-peek camera |
-| `ObjectiveTrigger` collect N + story text, goal trigger | [MODIFY] | Generalise "diya" → story item (recording, page, photo, key) |
-| `GameManager` HUD, quest text, journal, toasts, retry, chapter end | [MODIFY] | Chapter state machine, subtitles/dialogue, checkpoint save. Journal → "Aarav's notes" |
-| `PastReveal` beam-only visibility | [DONE: visible only through the camera] | Camera-anomaly reveals / memory ghosts. Story says the village has **no people**, so the 8 `_PastReveals` villagers have no current role |
-| `HorrorAudio` (Play3D, vocals), `LightFlicker`, `GhostTrigger`, `MapUI`, `SettingsUI`, Mobile* | [DONE] | Voice traps, candle/flicker scares, gate scare, map, settings (add graphics tier) |
-| `KuldharaLevelBuilder` / `KuldharaUIBuilder` | [DONE] | Keep as the single source of layout. New sets (interiors, underground) go in **separate scenes**, not the builder |
-| Village layout: gate, square, shop, temple, haveli, baori, cursed well, walls | [DONE] | Prologue/Ch1/Ch3/Ending in place. Baori + cursed well = extra Ch1 exploration/evidence spots |
-| Models: Villager (rig fixed), Diya, RajasthaniWell, Haveli door, clay pots, thali, dead tree, Flashlight | [DONE] | Watchman, temple lamps/candles, set dressing, flashlight |
+| System | New-story use |
+|---|---|
+| `PlayerController`, `PlayerInteractor`, Mobile* | Keep as is (move, sprint, crouch, hide, interact) |
+| `TorchController` | Flashlight; flashlight-reveal beat in Ch2 |
+| `CameraViewfinder` + `PastReveal` | Kabir's camera reveals the hidden wall symbol (Ch3) |
+| `PhotoTarget`, `Pickup` (Key/Note/Battery/Item/Recording), `Door` | Clues, diary, photos, anklet, seal, Kabir's recording; locks |
+| `StoryTrigger` | One-shot scripted encounters (show/hide, vanish, look-at, door lock, clip, `requiresKey`) |
+| `ScareFigure` | Posed Silent One close encounters |
+| `GhostChaser` | Silent One movement: stalk / chase. Not in the scene now; re-attach to the Silent One model |
+| `HidingSpot` | Ch3 hiding sections |
+| `HorrorAudio` (`silent_*` SFX), `LightFlicker` | Audio scares, flicker beats |
+| `GameManager` | Beats per chapter, objectives, journal, checkpoints |
+| `IntroDrive` | Prologue drive |
+| `KuldharaLevelBuilder` / `KuldharaUIBuilder` | Village layout and UI. Story objects live under `_Gameplay/Story`, outside the builder |
 
-## 5. New assets / mechanics / audio / FX required
+## 5. New work required
 
-**Mechanics [NEW]:** interaction system (doors, drawers, keys, notes, pick up / inspect); camera **photo mode** (viewfinder, zoom, shutter, evidence detection); recording/video player UI; subtitles + dialogue; key/lock inventory (flashlight, camera, keys, notes); symbol sequence puzzle (temple + final chamber); mirror reflection + mirror puzzle; voice-trap director; footstep mimic; crouch/crawl; flashlight battery + pickups; chapter checkpoints/save; short cinematic sequences (cut-to-black, grab, phone call).
-
-**Characters/anims [NEW]:** Silent One (idle tilt, unnatural walk, crawl, ceiling drop, grab, full-reveal bend); child Kabir; FPP arms (hold flashlight, hold camera, open door, pick up). The Watchman uses the Villager + Mixamo idle [MODIFY].
-
-**Environment [NEW]:** jeep; small stone gate; 2–3 house interiors; haveli interior (multi-room, mirror room, hidden room, stairs); temple sanctum/courtyard + bell + 4 symbol stones; underground tunnels (crawl tunnel, carvings chamber, voice-trap junctions, memory chamber, childhood bedroom, final chamber); footprints, food, utensils, photos (decals/props).
-
-**Audio [NEW]:** all voice lines (Kabir adult/child, Aarav, Watchman, entity-as-Aarav/Kabir, multi-voice); "Sun raha hoon..." whisper set; bell + echo; per-zone ambience (wind, creaks, whispers, water drips, crawling); chase footsteps/breathing; phone ring.
-
-**FX [NEW]:** dust motes, sand gusts, fake volumetric light shafts, candle flames (reuse Diya), memory distortion (chromatic/blur/vignette pulse), reality-shift swaps (objects change when unseen), cut-to-black transitions.
+- **Mechanics:** `SequencePuzzle` (photos Ch1, tablets Ch2, final memory), ritual sockets (anklet, seal), thin `HorrorDirector` (single Silent One, appear/vanish/chase, cooldown).
+- **Characters:** Silent One model + anims (tall, thin, long fingers, burnt, face obscured); human Kabir (ending); daughter's spirit.
+- **Props:** family photos, diary, silver anklet, four memory tablets, temple bell, temple seal, Kabir's camera + bag, altar, broken seal structure.
+- **Environment:** haveli interior, temple courtyard/side passage, chase route, underground passages + final chamber.
+- **Audio:** Kabir lines (drive message, Ch3 recording, "Bhai... ghar chalein?", ending, twist), Aarav line, daughter's lines, bell, underground ambience.
 
 ## 6. Environment and level-design changes
 
-- **Keep** the whole village and builder layout. No rebuild.
-- **Add** a jeep + broken road outside the south gate (Prologue, Ending, post-credit). Add a small stone gate on the first street.
-- **Make enterable:** 2–3 `Buildings` houses (Ch1), the **Haveli** (Ch2/Ch5), the **Temple** (Ch3). These are solid meshes today, so interiors must be built (separate interior scenes behind real door meshes are cheapest).
-- **New:** underground scene under the temple (entry Ch3) and haveli stair (Ch2 ending). The story has both an underground stair at the haveli and a passage at the temple. Treat them as one connected network: the haveli stair is seen/blocked in Ch2 and used later.
-- **Time of day:** the scene is currently night. Story: Prologue/Ch1 muted warm day, mid-game sunset/moonlight, late underground, ending dawn. That needs 3–4 lighting presets (day, sunset, night, dawn).
+- Keep the whole village and builder layout.
+- Make enterable: haveli (Ch1), temple courtyard + side passage (Ch2).
+- Underground: separate zone in the same scene (proposed entry: Baori steps at the end of the Ch2 chase).
+- Block the temple until Ch2 (it sits between the entrance and the haveli).
+- Lighting: Prologue/Ch1 late day, Ch2 dusk/night, underground dark, ending dawn.
 
 ## 7. Horror atmosphere and visual direction
 
@@ -92,7 +82,7 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 - **Materials:** PBR sandstone with normal + detail maps, vertex-colour dirt/sand blending, decals (footprints, soot, stains). Replace the flat KuldharaKit/HorrorProps (see Model review) first in camera-visible spots.
 - **Grading:** a per-chapter Volume profile (warm desaturated day → teal moonlight → near-monochrome underground with warm flashlight), vignette, film grain, subtle chromatic aberration on scares only.
 - **Camera:** FPP head-bob, lean on peek, short controlled shakes on major beats only, letterbox fade for cinematics, never long loss of control.
-- **Composition:** stage silhouettes against light (window, street end, temple doorway). Reflections (mirrors, jeep mirror) are story devices, so render them properly only where they matter.
+- **Composition:** stage silhouettes against light (window, street end, temple doorway). 
 
 ## 8. Mobile graphics and optimisation plan
 
@@ -112,7 +102,6 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 | Lightmaps | Same baked GI for all tiers (cheap at runtime) | | |
 | Textures | Mip limit 1 | Full + mip streaming | Full + mip streaming |
 | Fog shafts / particles | Few | Full | Full + extra dust |
-| Mirrors | Static cubemap | RT 512, room-only | RT 1024 |
 
 **Hardware (recommended, to verify on devices):** minimum is a Snapdragon 720G / Adreno 618-class phone, 4 GB RAM, Vulkan, Android 10 (Low). Target is Snapdragon 7-series Gen 1+ / Dimensity 8000-class, 6–8 GB (Medium). High is Snapdragon 8 Gen 2+ (High). Thermal target: 30 fps sustained for 20 minutes.
 
@@ -120,43 +109,34 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 
 ## 9. Dependencies and technical risks
 
-| Risk | Why | Mitigation |
+| Risk | Mitigation |
+|---|---|
+| Haveli / temple interiors (solid meshes today) | Modular sandstone kit, small rooms |
+| Underground does not exist | Greybox first, then dress |
+| Silent One model/anims | Placeholder (`SilentOne_Placeholder.prefab`) until a rigged model exists |
+| Voice lines (Hindi) | Record early; filter for curse mimicry |
+| Builder regen wipes hand-placed objects | Keep story objects under `_Gameplay/Story` |
+| Save: `MainMenu` checks `PlayerPrefs` but nothing writes it | Add a save at chapter checkpoints |
+
+## 10. Roadmap (story migration, 2026-12-17)
+
+| Phase | Contents | Status |
 |---|---|---|
-| Interiors (haveli, temple, houses) | Biggest content cost; current meshes are solid | Additive interior scenes, modular sandstone kit, reuse rooms between Ch2 and Ch5 |
-| Underground level | Doesn't exist at all; Ch4–6 depend on it | Greybox first, then dress; one scene with streamed sections |
-| Silent One model/anims | Hero asset, needs non-human motion; the Chudail model is the wrong silhouette | Commission/generate early; humanoid rig + hand-keyed creepy clips; temporary capsule silhouette for greybox |
-| Mirror reflections on mobile | Extra camera render = 2x cost in that room | Room-only, low-res RT, disabled outside trigger; cubemap fallback on Low |
-| "Freeze while observed" AI | Needs a reliable visibility test (frustum + raycast) every frame | Already partly in `GhostChaser` (vanish when looked away); extend, don't rewrite |
-| Voice-acted lines (Hindi) | Many lines, two Kabir ages, entity versions | Record early; pitch/filter processing for the entity |
-| Daylight to night presets | Baked GI per preset multiplies bake time/memory | Bake only what each chapter uses; the overworld needs day/sunset/night/dawn |
-| Builder regen | `Build Level` regenerates `_Kuldhara_Level` and can wipe hand-placed story objects | Keep story objects outside `_Kuldhara_Level` (as `_Gameplay`/`_PastReveals` already are) |
-| Video playback (Kabir's camera) | VideoPlayer on Android codecs | H.264 baseline, short low-res clips, or in-engine recorded sequences |
+| **1** | Archive old docs, canon copy, new `STORY_MAP.md`, prologue intro text + chapter titles | DONE |
+| **2** | Prologue to canon (message plays in the drive, Kabir's clue → haveli); remove Ch1 street beats that conflict (camera video, ceiling drop, "RUN") | TODO |
+| **3** | `HorrorDirector` (single Silent One actor, appear/vanish/chase, cooldown) over `StoryTrigger` + `GhostChaser` + `ScareFigure` | TODO |
+| **4** | Ch1 haveli interior + photo puzzle + anklet; Ch2 temple + tablets + bell + seal + chase | TODO |
+| **5** | Underground, Ch3, finale, ending | TODO |
 
-## 10. Roadmap (milestones)
-
-| M | Goal | Contents | Depends on |
-|---|---|---|---|
-| **M0** ✅ | Decisions (core done 2026-12-10; 7–11 still open) | Resolve the Open decisions below; freeze the chapter list | Story approval |
-| **M1** | Core FPP kit | Interaction system, inventory, camera photo mode, recording UI, subtitles, flashlight battery, crouch/crawl, chapter/checkpoint manager | M0 |
-| **M2** | Graphics baseline | 3 quality tiers, HDR + grading profiles, baked lightmaps on the village (night + day), LODs, mip streaming, device test on 3 phones | parallel to M1 |
-| **M3** | Prologue + Ch1 playable | Jeep, small gate, window silhouette, 2–3 house interiors, Kabir camera video, sealed-room + ceiling scare. Silent One greybox AI (freeze rule) | M1 |
-| **M4** | Silent One | Model, anims, AI states, voice imitation, whisper signature | start early, needed by M3 polish |
-| **M5** | Ch2 + Ch3 | Haveli interior + mirrors + Watchman; temple puzzle + bell scare | M1, M4 |
-| **M6** | Ch4–Ch6 | Underground scene, voice trap, crawl chase, memory FX, bedroom scare, final chamber, grab | M4, M5 |
-| **M7** | Ending + polish | Dawn preset, phone call, jeep mirror, credits, post-credit, audio pass, performance/thermal pass | M6 |
-
-**Highest risk / start first:** Silent One asset (M4), haveli interior, underground greybox.
+**Highest risk:** Silent One model, haveli interior, underground.
 
 ## 11. Open decisions
 
-1. ✅ **RESOLVED: keep `GhostChaser` AI, add the freeze-while-observed rule; the Chudail model stays as a placeholder until the Silent One model exists.** Keep the `GhostChaser` logic and replace the model? (recommended) Or keep the Chudail as a second presence? (contradicts "one unique entity")
-2. ✅ **RESOLVED: option (a). Diya-mode becomes the camera viewfinder; the villagers become faceless memory ghosts (Ch5).** The story says the village has no people. Options: (a) repurpose Diya-mode as the **camera viewfinder** that reveals anomalies (story 7.3 "discover anomalies through the camera"), with villagers as faceless memory ghosts in Ch5; (b) remove them. Recommended (a).
-3. ✅ **RESOLVED: 4 presets (day, sunset, night, dawn), each with baked lighting and a grade.** The scene is night-only; the story wants day → sunset → night → dawn. Approve multiple lighting presets.
-4. **Haveli/temple underground link.** The story has a stair under the haveli (Ch2 end) *and* a passage under the temple (Ch3 end). Confirm they are one network, with the haveli stair blocked until Ch3.
-5. **"Old haveli" in Ch5.** The same haveli as Ch2 re-dressed as a memory, or a separate house? Recommended: reuse the Ch2 interior, distorted.
-6. **Behind-you scare (scare #2).** The main-story intro says "when he lowers the camera, something is standing directly behind him", but the Prologue chapter only has the window shadow and the street-end silhouette. Confirm where the behind-you moment goes (suggested: right after the window zoom).
-7. **Death sequence.** The story names an "Attack → designed death sequence" but gives no detail. Needs design (current: retry from last checkpoint).
-8. **PC support.** Direction is mobile-first. Confirm PC stays a target.
+1. Aarav's own camera (jeep pickup, photo mode) is not in canon. Keep as a gameplay tool or remove?
+2. The temple (centre) sits between the entrance and the haveli (north). Block the temple until Ch2, or swap locations?
+3. Underground entrance: temple side passage → Baori stepwell (proposed) or under the temple?
+4. Kabir voice lines to record: drive message (canon wording), Ch3 recording, "Bhai... ghar chalein?", ending dialogue, twist.
+5. Death sequence on a caught chase (current: retry from checkpoint).
 
 ---
 
@@ -165,7 +145,6 @@ Goal: **premium modern mobile horror**, grounded in Rajasthan sandstone, getting
 ```
 Assets/_Kuldhara/        the game: Art/{Characters,Props,Environment,Shaders,Textures}, Animation/Mixamo, Audio/{Music,Ambience,SFX},
                          Scenes (MainMenu = build 0, GameScene = 1), Scripts/{Core,Player,AI,Interaction,UI}, Editor (builders), UI, Generated
-Assets/_Kuldhara/_Legacy old/unused own assets (brick walls, DrunkMen, car scene, old textures/materials): check, then delete
 Assets/ThirdParty/       packs the game uses: Layer Lab (UI shapes/icons), DesertPack (skull), nTools (PrefabPainter)
 Assets/ThirdParty/_Unused  packs no scene uses (~3 GB: Mixamo rest, Pizza&Games, Desert Buildings, cars, skies...): delete after a check
 Assets/Settings, Assets/TextMesh Pro, InputSystem_Actions  stay at the root (URP / TMP / Input System expect them)
@@ -183,17 +162,17 @@ Rebuild: **Tools > Kuldhara > Build Level**, then **Bake Map Texture**, then **B
 
 | Script | Job |
 |--------|-----|
-| GameManager | Menu, HUD, diyas count, story/journal, retry, chapter end, toasts |
+| GameManager | HUD, objectives, story beats, journal, toasts, checkpoints, retry |
 | PlayerController | FPS movement, sprint/stamina, mobile input, `IsHidden` |
 | TorchController | Flashlight on/off (F), battery drain, low-battery flicker, sway |
 | CameraViewfinder | Camera raise (Q / camera button): zoom, REC overlay, auto-photo when a PhotoTarget is held in the centre for 1 s; `InView()` used by PastReveal; raised camera lures the Silent One |
 | PhotoTarget | Evidence to photograph; sets key `photo:<id>`, journal note, `onPhotographed` event |
 | Pickup (Recording) | Plays an AudioClip, transcript shown as toast + saved to journal |
-| PastReveal | Object visible/collidable only inside the diya beam |
+| PastReveal | Object visible only through the camera |
 | HidingSpot | Trigger zone that hides the player |
-| GhostChaser | Chudail AI: hidden, watch, stalk, notice, chase, attack |
-| ObjectiveTrigger | Diya pickup (with story text) / haveli goal |
-| HorrorAudio, LightFlicker, MapUI, Mobile*, SettingsUI, GhostTrigger | Audio, lights, map, mobile UI, settings, gate scare |
+| GhostChaser | Silent One movement: hidden, watch, stalk, notice, chase, attack |
+| StoryTrigger / ScareFigure | Scripted encounters / posed scares |
+| HorrorAudio, LightFlicker, MapUI, Mobile*, SettingsUI | Audio, lights, map, mobile UI, settings |
 | MainMenu | **Separate menu scene** (`Scenes/MainMenu.unity`, build index 0): Continue (only with save `save_chapter`), New Game (confirms overwrite), Settings, Quit; async-loads GameScene behind a fade |
 | Interactable / PlayerInteractor / Door / Pickup | Look + E / contextual Use button. Door (key lock, scripted `Lock()`/`Close()`), Pickup (key, note, battery, item). `onInteract` UnityEvent for story hooks |
 | PlayerController (crouch), TorchController (battery) | Crouch/crawl (C / button, headroom check); flashlight battery 300 s, low flicker, pickups refill |
@@ -205,13 +184,12 @@ Editor: `KuldharaLevelBuilder` (village), `KuldharaUIBuilder` (all UI: **Build U
 | Model | Status |
 |-------|--------|
 | Sketchfab: AartiThali, AncientClayPots, DeadTree, GhostWoman, JaisalmerHaveliDoor | Good, keep |
-| Chudail, Haveli, Flashlight, Ruined_Structure_SM | OK, keep |
-| Diya (3k tris), RajasthaniWell (12k), Villager (15k, Humanoid rig; avatar rebuilt Dec 2026, uses Mixamo Idle/IdleLong/walking) | **New, in game.** Diya sits on every relic; the well stands at the chaupal and the cursed well; 8 villagers are `_PastReveals` (shown only in Diya-mode) |
+| Haveli, Flashlight, Ruined_Structure_SM | OK, keep |
+| Diya (3k tris), RajasthaniWell (12k) | In game |
 | Sketchfab/OldWell, Sketchfab/GoldenRitualLamp | Replaced by RajasthaniWell / Diya, **deleted** |
 | KuldharaKit (houses, walls, pillar, jharokha, temple, stairs, platform) | Flat orange boxes with no stone detail. Replace the most visible ones: houses, temple, jharokha, pillar |
 | Kit_Awning | Flat pink plane. Replace |
 | HorrorProps (bushes, cart, charpoy, fences, dead trees, rocks, debris) | Very low-detail placeholders. Replace bush, cart, charpoy, rocks |
-| Unused (not in level): DrunkMen, Western Town House, BrickWall*, house.fbx, SkullGhost, Ghost1, LowPolyTree, woodenfence, WallLamp | Can be deleted later to cut build size |
 
 ## Image prompts for image-to-3D (one image per model)
 
@@ -244,7 +222,7 @@ Items 1–2 need rigs: run `Tools/Blender/rig.py` (humanoid); the Silent One the
 **S4. Kabir's damaged camera (Chapter 1 key item)**
 > A single small handheld action camera with a cracked lens, scratched dark grey plastic body, sand in the seams, a frayed fabric strap, a sticker half peeled off, lying on its side, isolated object centered, 3/4 top angle, plain light grey background, soft even studio lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
 
-**S5. Old broken-down jeep (Prologue, ending)**
+**S5. Old broken-down jeep (Prologue, ending)**: done. Uses the Willys MB (`Art/Props/Jeep/Jeep_Willys.fbx`, decimated to 108k tris, 3.4 m, left-hand drive); the prompt below is kept for reference only.
 > A single old open-top Indian off-road jeep like a 1990s Mahindra style utility vehicle, faded olive green paint, dusty and sun-bleached, canvas soft top folded, spare wheel on the back, bonnet slightly open, one flat front tyre, side mirror intact, desert dust on the body, isolated vehicle centered, full view, 3/4 front angle, plain light grey background, soft even lighting, no shadows, no text, no logos, photorealistic PBR textures, game asset
 
 **S6. Audio recorder / phone (recordings, ending call)**

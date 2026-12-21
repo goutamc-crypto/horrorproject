@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 #endif
 
 // Aarav's handheld camera (replaces Diya-mode). Q key or the camera button raises it: view zooms, REC overlay shows,
-// memory ghosts (PastReveal) become visible, and the record light makes the Silent One find you faster (GhostChaser).
+// hidden marks (PastReveal) become visible, and the record light makes the Silent One find you faster (GhostChaser).
 // Photos are automatic: hold a PhotoTarget near the centre of the frame until the focus ring fills.
 // Starts disabled in the Prologue; the camera Pickup's onInteract enables it.
 public class CameraViewfinder : MonoBehaviour

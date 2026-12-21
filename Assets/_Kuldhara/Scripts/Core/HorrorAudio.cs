@@ -18,7 +18,14 @@ public class HorrorAudio : MonoBehaviour
     [Header("World events")]
     [SerializeField] private AudioClip[] openAirEvents;   // whispers, wail: can come from anywhere
     [SerializeField] private AudioClip[] structureEvents; // creaks, door, debris: only played beside something built
+    [SerializeField] private AudioClip[] rareEvents;      // wail, slam, collapse: too loud to hear often
+    [SerializeField, Range(0f, 1f)] private float rareChance = 0.15f;
     [SerializeField] private Vector2 eventInterval = new Vector2(18f, 42f);
+
+    [Header("Music (comes and goes, never a constant bed)")]
+    [SerializeField] private AudioSource music;
+    [SerializeField] private float musicVolume = 0.3f;
+    [SerializeField] private Vector2 musicSilence = new Vector2(90f, 200f), musicSpan = new Vector2(40f, 90f);
 
     [Header("Suspense")]
     [SerializeField] private AudioClip swell;
@@ -31,12 +38,12 @@ public class HorrorAudio : MonoBehaviour
     [SerializeField] private AudioClip[] woodSteps;
     [SerializeField, Range(0f, 1f)] private float footstepVolume = 0.6f; // mix level under the master volume slider
 
-    [Header("Chudail")]
+    [Header("Silent One")]
     public AudioClip breathLoop;
     public AudioClip chaseLoop;
     public AudioClip detect;
     public AudioClip attack;
-    public AudioClip[] vocals; // whispers and laughter
+    public AudioClip[] vocals; // whispers
     public AudioClip[] walkSteps;
     public AudioClip[] runSteps;
 
@@ -45,7 +52,10 @@ public class HorrorAudio : MonoBehaviour
     private AudioClip lastStep;
     private float eventTimer, swellTimer;
     private int lastPlant;
-    private bool wasSheltered, wasGrounded = true;
+    private bool wasSheltered, wasGrounded = true, cinematic;
+    private AudioClip lastEvent;
+    private float mix = 1f, interior, musicTimer, musicLevel;
+    private bool musicOn;
 
     private void Awake()
     {
@@ -60,7 +70,12 @@ public class HorrorAudio : MonoBehaviour
         drone = StartLoop(droneLoop);
         steps = NewSource("Footsteps");
         eventTimer = Random.Range(eventInterval.x, eventInterval.y);
+        if (music) { music.playOnAwake = false; music.loop = true; music.Stop(); }
+        musicTimer = Random.Range(musicSilence.x, musicSilence.y) * 0.4f; // first entry comes sooner
     }
+
+    // Story cuts and title cards: ambience, events and music fade out so nothing talks over them.
+    public void SetCinematic(bool on) => cinematic = on;
 
     private AudioSource NewSource(string sourceName)
     {
@@ -83,11 +98,15 @@ public class HorrorAudio : MonoBehaviour
     private void Update()
     {
         // Slow drift, so the ambience breathes instead of sitting at one level.
-        float t = Time.unscaledTime;
-        wind.volume = windVolume * Mathf.Lerp(0.55f, 1f, Mathf.PerlinNoise(t * 0.07f, 0.3f));
-        drone.volume = droneVolume * Mathf.Lerp(0.5f, 1f, Mathf.PerlinNoise(t * 0.05f, 7.1f));
+        float t = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+        mix = Mathf.MoveTowards(mix, cinematic ? 0f : 1f, dt / (cinematic ? 0.6f : 4f));
+        // Indoors the wind falls away and the drone closes in.
+        interior = Mathf.MoveTowards(interior, wasSheltered ? 1f : 0f, dt / 2.5f);
+        wind.volume = mix * windVolume * Mathf.Lerp(1f, 0.3f, interior) * Mathf.Lerp(0.55f, 1f, Mathf.PerlinNoise(t * 0.07f, 0.3f));
+        drone.volume = mix * droneVolume * Mathf.Lerp(1f, 1.6f, interior) * Mathf.Lerp(0.5f, 1f, Mathf.PerlinNoise(t * 0.05f, 7.1f));
 
-        UpdateWorldEvents();
+        UpdateMusic(dt);
+        if (!cinematic) UpdateWorldEvents();
         UpdateSuspense();
         UpdateFootsteps();
     }
@@ -135,8 +154,33 @@ public class HorrorAudio : MonoBehaviour
         Vector3 back = -player.transform.forward;
         Vector3 at = player.transform.position + Quaternion.Euler(0f, Random.Range(-100f, 100f), 0f) * back * Random.Range(12f, 30f);
         bool nearStructure = Physics.CheckSphere(at + Vector3.up * 5f, 4.5f, Everything, QueryTriggerInteraction.Ignore);
-        AudioClip[] set = nearStructure && Random.value < 0.7f ? structureEvents : openAirEvents;
-        Play3D(set[Random.Range(0, set.Length)], at, 0.8f, 55f, 0.1f);
+        AudioClip[] set = rareEvents.Length > 0 && Random.value < rareChance ? rareEvents
+            : (nearStructure || wasSheltered) && Random.value < 0.7f ? structureEvents : openAirEvents;
+        if (set.Length == 0) return; // a clip list left empty in the scene: stay silent instead of throwing every interval
+        int pick = Random.Range(0, set.Length);
+        if (set[pick] == lastEvent) pick = (pick + 1) % set.Length;
+        lastEvent = set[pick];
+        Play3D(lastEvent, at, set == rareEvents ? 0.65f : 0.8f, 55f, 0.1f);
+    }
+
+    // Silence, a slow swell of music, silence again: the score is an event, not wallpaper.
+    private void UpdateMusic(float dt)
+    {
+        if (!music) return;
+        musicTimer -= Time.deltaTime;
+        if (musicTimer <= 0f)
+        {
+            musicOn = !musicOn;
+            musicTimer = musicOn ? Random.Range(musicSpan.x, musicSpan.y) : Random.Range(musicSilence.x, musicSilence.y);
+            if (musicOn && !music.isPlaying && !cinematic)
+            {
+                music.time = Random.Range(0f, music.clip.length * 0.7f); // a different passage each time
+                music.Play();
+            }
+        }
+        musicLevel = Mathf.MoveTowards(musicLevel, musicOn ? 1f : 0f, dt / (musicOn ? 8f : 10f));
+        music.volume = musicVolume * musicLevel * mix;
+        if (musicLevel <= 0f && music.isPlaying) music.Stop();
     }
 
     private void UpdateSuspense()
@@ -157,7 +201,7 @@ public class HorrorAudio : MonoBehaviour
         if (landed) { PlayStep(0.75f, plants); return; }
         if (plants == lastPlant) return;
         lastPlant = plants;
-        // Disabled means the Chudail has hold of the player.
+        // Disabled means the Silent One has hold of the player.
         if (player.enabled && player.IsGrounded && player.IsMoving)
             PlayStep(Mathf.Lerp(0.38f, 0.6f, player.Speed01) * Random.Range(0.85f, 1f), plants);
     }

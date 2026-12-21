@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Trigger zone the player can hide in. The Chudail ignores a hidden player, but only while the torch is off.
+// Trigger zone the player can hide in. The Silent One ignores a hidden player, but only while the torch is off.
 [RequireComponent(typeof(Collider))]
 public class HidingSpot : MonoBehaviour
 {

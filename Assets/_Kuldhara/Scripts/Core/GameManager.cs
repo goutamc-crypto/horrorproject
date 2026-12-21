@@ -34,7 +34,17 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float objectiveShowTime = 5f;
 
     [Header("Story")]
-    [SerializeField] private Transform chapter1Start; // where the player wakes after the prologue black cut
+    [SerializeField, TextArea] private string[] introLines = {
+        "Kabir went to Kuldhara to film his documentary. He never came back.",
+        "His last message said: if I stop answering, come. He stopped answering.",
+        "...No. Not now. Not here.",
+    };
+    [SerializeField, TextArea] private string introNote = "Kabir, my younger brother, went to Kuldhara to film a documentary about the abandoned village. He found something there. His last message asked me to come if he stopped answering. He stopped. I'm bringing him home.";
+    [SerializeField] private float lineTime = 3.2f;
+    [SerializeField] private IntroDrive introDrive; // FPP opening drive; empty = old subtitle-only intro
+    [SerializeField] private AudioClip engineDie, collapseSound;
+    [SerializeField] private GameObject[] prologueSeal; // rubble that closes the entrance neck while Aarav is out: no way back to the jeep in Ch1
+    [SerializeField] private float chapter1SunDrop = 5f; // the sun sinks while he is unconscious: time has passed
 
     [Header("Inventory / Journal")]
     [SerializeField] private TMP_Text journalText;
@@ -54,7 +64,29 @@ public class GameManager : MonoBehaviour
     {
         checkpoint = player.transform.position;
         Play();
-        if (screenFade) StartCoroutine(Fade(screenFade, 1f, 0f, 1.5f));
+        StartCoroutine(Intro());
+    }
+
+    // Black screen, Aarav's thoughts as subtitles, the jeep dies, fade in on the road. Story context without a text wall.
+    private IEnumerator Intro()
+    {
+        player.enabled = false;
+        if (screenFade) screenFade.alpha = 1f;
+        if (introDrive && introDrive.isActiveAndEnabled) yield return introDrive.Play(screenFade, introLines);
+        else
+        {
+            foreach (var line in introLines) yield return Say(line);
+            if (engineDie && HorrorAudio.Instance) HorrorAudio.Instance.Play2D(engineDie, 1f);
+        }
+        AddNote("Aarav's notes", introNote);
+        player.enabled = true;
+        if (screenFade) yield return Fade(screenFade, 1f, 0f, 2.5f);
+    }
+
+    private IEnumerator Say(string line)
+    {
+        Toast(line, lineTime);
+        yield return new WaitForSecondsRealtime(lineTime + 0.9f);
     }
 
     private void Update()
@@ -142,25 +174,65 @@ public class GameManager : MonoBehaviour
             : "Find a way into the village.");
     }
 
-    // Silhouette sighted: hard cut to black, "chapter ends", then Chapter 1 begins inside the village.
-    public void EndPrologue() { if (!over) StartCoroutine(EndPrologueRoutine()); }
+    // Silhouette sighted: hard cut to black (canon). No teleport: Aarav comes to where he fell, the sun is lower,
+    // and the entrance neck behind him has collapsed, so Chapter 1 continues on the same street with no way back.
+    public void EndPrologue()
+    {
+        if (over || HasKey("prologue:ended")) return;
+        AddKey("prologue:ended");
+        StartCoroutine(EndPrologueRoutine());
+    }
 
     private IEnumerator EndPrologueRoutine()
     {
         player.enabled = false;
+        if (HorrorAudio.Instance) HorrorAudio.Instance.SetCinematic(true);
         if (screenFade) yield return Fade(screenFade, screenFade.alpha, 1f, 0.1f);
-        yield return new WaitForSecondsRealtime(4f);
-        if (chapter1Start)
-        {
-            var cc = player.GetComponent<CharacterController>();
-            if (cc) cc.enabled = false;
-            player.transform.SetPositionAndRotation(chapter1Start.position, chapter1Start.rotation);
-            if (cc) cc.enabled = true;
-            SetCheckpoint(chapter1Start.position);
-        }
-        SetObjective("Explore the abandoned houses.");
+        yield return new WaitForSecondsRealtime(1.5f);
+        if (collapseSound && HorrorAudio.Instance) HorrorAudio.Instance.Play2D(collapseSound, 1f);
+        foreach (var g in prologueSeal) if (g) g.SetActive(true);
+        yield return Say("PROLOGUE - THE ARRIVAL");
+        if (RenderSettings.sun) RenderSettings.sun.transform.Rotate(-chapter1SunDrop, 0f, 0f, Space.Self);
+        yield return Say("CHAPTER 1 - THE HOUSE OF MEMORIES");
+        SetCheckpoint(player.transform.position);
         player.enabled = true;
-        if (screenFade) yield return Fade(screenFade, 1f, 0f, 2f);
+        if (HorrorAudio.Instance) HorrorAudio.Instance.SetCinematic(false);
+        if (screenFade) yield return Fade(screenFade, 1f, 0f, 3f);
+        yield return Say("...How long was I out? The way I came in is buried.");
+        SetObjective("Find the Mukhiya's haveli on the west side of the village.");
+    }
+
+    // Ending (canon): dawn walk out with Kabir, his last line, cut to black, a sound that shouldn't be there.
+    private static readonly string[] endingLines = {
+        "Dawn. Kabir leans on my shoulder. We walk out of Kuldhara.",
+        "Kabir: \"Bhai, ek baat bata... jab main tujhe andar bula raha tha, tab tu mujhe sun kyun nahi raha tha?\"",
+        "Aarav: \"Kya matlab?\"",
+        "Kabir: \"Main toh tujhe sirf ek baar bula paya tha...\"",
+    };
+    [SerializeField] private Vector3 dawnSunEuler = new Vector3(6f, 75f, 0f);
+
+    public void EndGame()
+    {
+        if (over || HasKey("ending")) return;
+        AddKey("ending");
+        StartCoroutine(EndGameRoutine());
+    }
+
+    private IEnumerator EndGameRoutine()
+    {
+        yield return new WaitForSecondsRealtime(1f); // let the exit portal's fade finish
+        player.enabled = false;
+        if (HorrorAudio.Instance) HorrorAudio.Instance.SetCinematic(true);
+        if (RenderSettings.sun) { RenderSettings.sun.enabled = true; RenderSettings.sun.transform.rotation = Quaternion.Euler(dawnSunEuler); }
+        foreach (var line in endingLines) yield return Say(line);
+        Toast("He smiles. It isn't quite his smile.", 2.5f);
+        yield return new WaitForSecondsRealtime(2.5f);
+        if (screenFade) screenFade.alpha = 1f; // hard cut
+        if (HorrorAudio.Instance && HorrorAudio.Instance.vocals.Length > 0) HorrorAudio.Instance.Play2D(HorrorAudio.Instance.vocals[0], 0.8f);
+        yield return new WaitForSecondsRealtime(3f);
+        yield return Say("THE CURSE OF KULDHARA");
+        if (HorrorAudio.Instance) HorrorAudio.Instance.SetCinematic(false);
+        End(winPanel);
     }
 
     public void SetCheckpoint(Vector3 at) => checkpoint = at;
@@ -186,9 +258,13 @@ public class GameManager : MonoBehaviour
         player.IsHidden = false; // teleport skips the hiding spot's exit event
         var cc = player.GetComponent<CharacterController>();
         cc.enabled = false; // CharacterController overrides transform moves while enabled
-        player.transform.position = checkpoint + Vector3.up;
+        // Checkpoints are trigger centres (~1.5 m up): land on the floor so the chaser's ground ray never starts above a low ceiling.
+        Vector3 at = checkpoint + Vector3.up;
+        if (Physics.Raycast(at, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore)) at = hit.point + Vector3.up * 0.05f;
+        player.transform.position = at;
         cc.enabled = true;
         Play();
+        if (chaser) chaser.RetryChase(player.transform);
     }
 
     private void End(GameObject panel)

@@ -15,27 +15,30 @@ public static class KuldharaLevelBuilder
     const string DataDir = "Assets/_Kuldhara/Art/Environment/Terrain/Kuldhara/";
     const string MapPng = "Assets/_Kuldhara/UI/Kuldhara/MapBake.png";
     const string WellPrefab = "Assets/_Kuldhara/Art/Props/RajasthaniWell/RajasthaniWell.prefab"; // has its own MeshCollider
-    const float HaveliYaw = 180f;
     static readonly Vector3 C = new Vector3(430, 0, 355); // MapUI covers C +/- 200m
-    // Real Kuldhara: a walled rectangle stretched north-south, three long parallel streets cut by narrow cross lanes,
-    // the temple in the middle, the dry Kakni riverbed to the west.
-    static readonly Vector2 Baori = new Vector2(82, 20), Shop = new Vector2(28, -30), Cursed = new Vector2(-80, -40), TempleAt = new Vector2(0, 0), SquareAt = new Vector2(0, -62);
+    // Layout follows the scene arrangement plan: arrival from the south gate, the Mukhiya's haveli on the west side,
+    // the well square in the middle, the temple at the north end and the baori (underground entrance) past the north-east wall.
+    static readonly Vector2 Baori = new Vector2(90, 38), Shop = new Vector2(26, -30), Cursed = new Vector2(-80, -112), TempleAt = new Vector2(8, 80), SquareAt = new Vector2(6, 0);
+    static readonly Vector2 HaveliAt = new Vector2(-54, -8);
+    const float HaveliYaw = 90f; // facade faces east, onto the lane to the square
     const float RiverX = -112;
 
     static readonly Vector2[][] Lanes =
     {
-        new[] { V(0, -165), V(0, -92), V(0, 86) },  // main street: gate to haveli
-        new[] { V(-28, -80), V(-28, 80) },          // west street
-        new[] { V(28, -80), V(28, 80) },            // east street
-        new[] { V(-28, -80), V(28, -80) },
-        new[] { V(-72, -40), V(28, -40) },          // runs out through the west wall to the cursed well
-        new[] { V(-28, 30), V(58, 26) },            // runs out through the east wall to the baori
-        new[] { V(-28, 65), V(28, 65) },
+        new[] { V(0, -165), V(0, -92), V(-6, -74), V(-20, -50), V(-28, -26), V(-30, -8) },  // gate to the haveli steps
+        new[] { V(-30, -8), V(-12, -4), V(6, 0), V(10, 24), V(6, 42), V(8, 58) },             // haveli - well square - temple
+        new[] { V(8, 58), V(30, 52), V(52, 30), V(66, 14), V(90, 10) },                         // temple to the baori stairs (chase)
+        new[] { V(-20, -50), V(-52, -58), V(-78, -30), V(-82, 14), V(-60, 50), V(-30, 66), V(8, 58) }, // west ring behind the haveli
+        new[] { V(6, 0), V(32, -14), V(44, -44), V(26, -72), V(-6, -74) },                    // east loop past the bazaar
+        new[] { V(10, 24), V(36, 24), V(52, 30) },
+        new[] { V(-60, 50), V(-34, 30), V(-12, -4) },
+        new[] { V(-52, -58), V(-70, -90), V(-80, -112) },                                       // out through the west wall to the cursed well
     };
-    static readonly Vector2[] WestWall = { V(-8, -92), V(-50, -92), V(-50, 92), V(-46, 94) };
-    static readonly Vector2[] EastWall = { V(8, -92), V(50, -92), V(50, 92), V(46, 94) };
-    static readonly Vector2[] CursedWall = { V(-62, -14), V(-100, -16), V(-104, -64), V(-62, -66) };
-    static readonly Vector2[] Village = { V(-50, -92), V(-50, 94), V(50, 94), V(50, -92) };
+    static readonly Vector2[] WestWall = { V(-8, -92), V(-48, -88), V(-80, -60), V(-94, -20), V(-90, 25), V(-70, 62), V(-40, 90), V(-8, 106) };
+    static readonly Vector2[] EastWall = { V(8, -92), V(40, -84), V(56, -52), V(60, -10), V(64, 30), V(56, 70), V(34, 98), V(8, 106) };
+    static readonly Vector2[] CursedWall = { V(-62, -86), V(-100, -88), V(-104, -136), V(-62, -138) };
+    static readonly Vector2[] Village = { V(-8, -92), V(-48, -88), V(-80, -60), V(-94, -20), V(-90, 25), V(-70, 62), V(-40, 90), V(-8, 106),
+                                          V(8, 106), V(34, 98), V(56, 70), V(64, 30), V(60, -10), V(56, -52), V(40, -84), V(8, -92) };
 
     static System.Random rng;
     static Transform root;
@@ -85,6 +88,7 @@ public static class KuldharaLevelBuilder
         MoveGameplay();
         SetLighting();
         SetStaticFlags();
+        BuildIntroDrive(); // after static flags: the jeep drives, so it must stay non-static
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
     }
 
@@ -277,14 +281,16 @@ public static class KuldharaLevelBuilder
         float r = Mathf.Sqrt(x * x + z * z);
         float h = (Mathf.PerlinNoise(x * 0.07f + 50, z * 0.07f + 50) - 0.5f) * 0.25f;
         h -= 2.5f * (1 - Smooth(6f, 14f, RiverDist(x, z))); // dry Kakni riverbed
-        float dx = Mathf.Max(Mathf.Abs(x) - 50f, 0), dz = z < -92f ? -92f - z : Mathf.Max(z - 94f, 0);
-        float w = Smooth(8f, 45f, Mathf.Sqrt(dx * dx + dz * dz));
+        var vp = V(x, z);
+        float w = InVillage(vp) ? 0f : Smooth(8f, 45f, PolyDist(vp, Village));
         if (z < -92f) w *= Smooth(4f, 18f, Mathf.Abs(x)); // the approach road stays level
         h += w * ((Mathf.PerlinNoise(x * 0.02f + 70, z * 0.02f + 11) - 0.5f) * 2.6f + (Mathf.PerlinNoise(x * 0.055f + 3, z * 0.055f + 8) - 0.5f) * 0.8f);
         float ang = Mathf.Atan2(z, x);
         float rim = 3f + Mathf.PerlinNoise(ang * 1.6f + 5, 0.5f) * 9f + Mathf.PerlinNoise(x * 0.03f + 20, z * 0.03f) * 3f;
         h += Smooth(150f, 205f, r) * rim;
-        float a = Mathf.Clamp01(1 - (Mathf.Abs(x) - 24) / 22f), b = Mathf.Clamp01((z - 93.5f) / 0.8f);
+        // 4 m haveli plinth, in the haveli's own frame (old layout: centre (0,112), front edge z 93.5)
+        var o = Quaternion.Euler(0, 180f - HaveliYaw, 0) * new Vector3(x - HaveliAt.x, 0, z - HaveliAt.y);
+        float a = Mathf.Clamp01(1 - (Mathf.Abs(o.x) - 22) / 6f), b = Mathf.Clamp01((o.z + 18.5f) / 0.8f) * Mathf.Clamp01((24 - o.z) / 6f);
         return h + 4f * a * b;
     }
 
@@ -612,22 +618,28 @@ public static class KuldharaLevelBuilder
             P("Kit_Rubble_Pile", p, new Vector3(SquareAt.x + F(-14, 14), 0, SquareAt.y + F(-14, 14)), F(0, 360), Vector3.one * F(0.7f, 1.3f), false, 0.02f);
     }
 
+    // Old haveli frame: centre (0,112), facade toward -z. H() maps those offsets onto HaveliAt / HaveliYaw.
+    static Vector3 H(float x, float y, float z) => new Vector3(HaveliAt.x, 0, HaveliAt.y) + Quaternion.Euler(0, HaveliYaw - 180f, 0) * new Vector3(x, y, z - 112);
+    static Vector2 H2(float x, float z) { var v = H(x, 0, z); return V(v.x, v.z); }
+
     static void BuildHaveli(Transform p)
     {
-        PF("Assets/_Kuldhara/Art/Environment/Haveli/Haveli.fbx", p, new Vector3(0, 4, 112), HaveliYaw, Vector3.one * 1.35f, true, 0);
-        for (int x = -44; x <= 44; x += 4)
-            if (Mathf.Abs(x) > 5) P("Kit_Wall_4m", p, new Vector3(x, 0, 94));
+        float turn = HaveliYaw - 180f;
+        PF("Assets/_Kuldhara/Art/Environment/Haveli/Haveli.fbx", p, H(0, 4, 112), HaveliYaw, Vector3.one * 1.35f, true, 0);
+        for (int x = -22; x <= 22; x += 4)
+            if (Mathf.Abs(x) > 5) P("Kit_Wall_4m", p, H(x, 0, 94), turn);
         foreach (var s in new[] { -1, 1 })
         {
-            P("Kit_Wall_4m", p, new Vector3(s * 5.1f, 0, 89.8f), 90, new Vector3(1, 0.6f, 1));
-            P("Kit_Wall_4m", p, new Vector3(s * 5.1f, 0, 92.8f), 90);
-            P("Kit_Pillar_Carved", p, new Vector3(s * 7, 4, 98), 0);
-            P("Kit_Pillar_Carved", p, new Vector3(s * 7, 4, 103), 0);
+            P("Kit_Wall_4m", p, H(s * 5.1f, 0, 89.8f), 90 + turn, new Vector3(1, 0.6f, 1));
+            P("Kit_Wall_4m", p, H(s * 5.1f, 0, 92.8f), 90 + turn);
+            P("Kit_Pillar_Carved", p, H(s * 7, 4, 98), turn);
+            P("Kit_Pillar_Carved", p, H(s * 7, 4, 103), turn);
         }
         for (int k = 0; k < 4; k++)
             foreach (var x in new[] { -3f, 0f, 3f })
-                Stair(p, new Vector3(x, 4 - k, 94.4f - 1.6f * k), 0);
-        foreach (var s in new[] { -1, 1 }) Block(p, V(s * 34, 112), s > 0 ? -90 : 90, 2, 2, 2, true);
+                Stair(p, H(x, 4 - k, 94.4f - 1.6f * k), turn);
+        foreach (var s in new[] { -1, 1 }) Block(p, H2(s * 30, 112), (s > 0 ? -90 : 90) + turn, 2, 2, 2, true);
+        occupied.Add(HaveliAt);
     }
 
     static void BuildTemple(Transform p)
@@ -733,7 +745,7 @@ public static class KuldharaLevelBuilder
         int made = 0;
         for (int i = 0; i < 900 && made < 26; i++)
         {
-            var pos = V(F(-46, 46), F(-88, 90));
+            var pos = V(F(-92, 62), F(-88, 104));
             float d = LaneDist(pos);
             if (d < 12f || d > 40f) continue;
             float yaw = Mathf.Round(F(0, 360) / 90f) * 90f + F(-7, 7);
@@ -767,7 +779,7 @@ public static class KuldharaLevelBuilder
             float rr = c.magnitude;
             if (rr < 56 || rr > 176) continue;
             if (Mathf.Abs(c.x) < 14 && c.y < -86) continue; // keep the approach road readable
-            if (Mathf.Abs(c.x) < 56 && c.y > -96 && c.y < 100) continue; // inside / against the village walls
+            if (InVillage(c) || PolyDist(c, Village) < 6f) continue; // inside / against the village walls
             if (Mathf.Abs(c.x - Baori.x) < 34 && Mathf.Abs(c.y - Baori.y) < 34) continue;
             if (Vector2.Distance(c, Cursed) < 26) continue;
             clusters++;
@@ -868,6 +880,7 @@ public static class KuldharaLevelBuilder
         BuildOutskirts();
         PaintAlpha(root.Find("Kuldhara_Terrain").GetComponent<Terrain>().terrainData);
         SetStaticFlags();
+        BuildIntroDrive(); // after static flags: the jeep drives, so it must stay non-static
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
         CheckNavigation();
     }
@@ -888,8 +901,90 @@ public static class KuldharaLevelBuilder
 
     enum Col { None, Box, Trunk }
 
+    // Stone Age pack replacements, hand-picked for dry/dead looks; a HorrorProps name missing here keeps its own model.
+    const string SaDir = "Assets/ThirdParty/StoneAge/Prefabs/";
+    static readonly Dictionary<string, string[]> StoneAlts = new Dictionary<string, string[]>
+    {
+        { "Bush_Dry", new[] { "Vegetation/Plants/Bush_7B", "Vegetation/Plants/Bush_9A", "Vegetation/Plants/Bush_12A", "Vegetation/Plants/Bush_13A", "Vegetation/Plants/Bush_3B_Corner" } },
+        { "Bush_Thicket", new[] { "Vegetation/Plants/Bush_7A", "Vegetation/Plants/Bush_7C", "Vegetation/Plants/Bush_13A" } },
+        { "DeadTree_A", new[] { "Vegetation/Trees/Tree_4A", "Vegetation/Trees/Tree_7A" } },
+        { "DeadTree_B", new[] { "Vegetation/Trees/Tree_8A", "Vegetation/Trees/Tree_8B" } },
+        { "DeadTree_Snag", new[] { "Vegetation/Trees/Tree_5A", "Vegetation/Trees/Tree_6A" } },
+        { "Rock_Round", new[] { "Rocks/Rock_Medium_1A", "Rocks/Rock_Medium_1B", "Rocks/Rock_Medium_2A", "Rocks/Rock_Medium_2B", "Rocks/Rock_Large_3A" } },
+        { "Rock_Slab", new[] { "Rocks/Rock_Slab_1A", "Rocks/Rock_Slab_2A", "Rocks/Rock_Slab_5A", "Rocks/Rock_Slab_6A" } },
+    };
+    static readonly Dictionary<string, float> heightCache = new Dictionary<string, float>();
+    static Material sandstone;
+
+    static float Tallness(string path)
+    {
+        if (heightCache.TryGetValue(path, out var h)) return h;
+        var t = (GameObject)Object.Instantiate(Load(path));
+        var rs = t.GetComponentsInChildren<Renderer>();
+        var b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        Object.DestroyImmediate(t);
+        return heightCache[path] = b.size.y;
+    }
+
+    // Same footprint height as the HorrorProps model it replaces, so sightline blockers still block.
+    static GameObject StoneProp(string name, string[] alts, Transform p, Vector3 pos, float yaw, float scale, Col col)
+    {
+        // Variant from position, not rng, so the seeded layout of everything after this stays identical.
+        if (name.StartsWith("Bush")) scale *= 1.5f; // pack bushes read too small at old heights
+        string path = SaDir + alts[Mathf.Abs(Mathf.RoundToInt(pos.x * 73 + pos.z * 31)) % alts.Length] + ".prefab";
+        float s = scale * Tallness(PropDir + name + ".fbx") / Tallness(path);
+        var g = PF(path, p, pos, yaw, Vector3.one * s, false, name.StartsWith("Rock") ? 0.01f : 0.02f);
+        if (name.StartsWith("Rock"))
+        {
+            // Pack rocks are cold grey; Kuldhara is yellow sandstone.
+            if (!sandstone) sandstone = MatAsset("Assets/_Kuldhara/Art/Materials/StoneAge_Sandstone.mat", () =>
+            {
+                var m = new Material(g.GetComponentInChildren<Renderer>().sharedMaterial);
+                m.SetColor("_BaseColor", new Color(0.86f, 0.72f, 0.54f));
+                return m;
+            });
+            foreach (var r in g.GetComponentsInChildren<Renderer>()) r.sharedMaterial = sandstone;
+        }
+        if (col == Col.Box) foreach (var mf in g.GetComponentsInChildren<MeshFilter>()) mf.gameObject.AddComponent<BoxCollider>();
+        else if (col == Col.Trunk)
+        {
+            var c = g.AddComponent<CapsuleCollider>();
+            float k = scale / s; // original capsule was in the old model's local space, scaled by `scale`
+            c.radius = 0.4f * k;
+            c.height = 4f * k;
+            c.center = Vector3.up * 2f * k;
+        }
+        return g;
+    }
+
+    [MenuItem("Tools/Kuldhara/Swap Props To Stone Age (in place)")]
+    public static void SwapPropsToStoneAge()
+    {
+        int n = 0;
+        foreach (var name in StoneAlts.Keys)
+        {
+            var src = Load(PropDir + name + ".fbx");
+            foreach (var g in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (!g || !PrefabUtility.IsOutermostPrefabInstanceRoot(g.gameObject) || PrefabUtility.GetCorrespondingObjectFromSource(g.gameObject) != src) continue;
+                var col = g.GetComponent<CapsuleCollider>() ? Col.Trunk : g.GetComponent<BoxCollider>() ? Col.Box : Col.None;
+                var ng = StoneProp(name, StoneAlts[name], g.parent, g.localPosition, g.localEulerAngles.y, g.localScale.x, col);
+                ng.transform.SetSiblingIndex(g.GetSiblingIndex());
+                ng.isStatic = g.gameObject.isStatic;
+                GameObjectUtility.SetStaticEditorFlags(ng, GameObjectUtility.GetStaticEditorFlags(g.gameObject));
+                Object.DestroyImmediate(g.gameObject);
+                n++;
+            }
+        }
+        EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+        Debug.Log($"Swapped {n} props to Stone Age");
+    }
+
     static GameObject Prop(string name, Transform p, Vector2 at, float yaw, float scale, Col col)
     {
+        if (name == "Rock_Slab") return null; // slabs dropped from the look
+        if (StoneAlts.TryGetValue(name, out var alts)) return StoneProp(name, alts, p, new Vector3(at.x, Height(at.x, at.y), at.y), yaw, scale, col);
         var g = PF(PropDir + name + ".fbx", p, new Vector3(at.x, Height(at.x, at.y), at.y), yaw, Vector3.one * scale, false, 0);
         Renderer lod0 = null, lod1 = null;
         foreach (var r in g.GetComponentsInChildren<Renderer>())
@@ -1048,7 +1143,8 @@ public static class KuldharaLevelBuilder
         P("Kit_Wall_4m", p, W(16.5f, -101.65f), 90);
         P("Kit_Wall_4m", p, W(26.2f, -106.6f), 90);  // yard back wall
         P("Kit_Wall_4m", p, W(26.2f, -103.4f), 90);
-        var hingeSrc = GameObject.Find("Door_Hinge");
+        // The sealed-room door is now a barred cell door; the plain wooden door it used to be is kept as this prefab.
+        var hingeSrc = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Kuldhara/Art/Props/WoodenDoor.prefab");
         if (hingeSrc)
         {
             var d = Object.Instantiate(hingeSrc, p);
@@ -1056,6 +1152,9 @@ public static class KuldharaLevelBuilder
             d.transform.position = root.TransformPoint(W(16.5f, -103.65f));
             d.transform.rotation = Quaternion.Euler(0, 270, 0);
             d.transform.localScale = new Vector3(1.7f, 1, 1); // panel width runs along local x
+            var sd = new SerializedObject(d.GetComponent<Door>()); // the source is the sealed-room door: drop its house_key lock
+            sd.FindProperty("keyId").stringValue = "";
+            sd.ApplyModifiedPropertiesWithoutUndo();
         }
         var oldGate = GameObject.Find("StoneGate"); // prop gate leaf: lean it against the yard wall instead of blocking the doorway
         if (oldGate) oldGate.transform.position = root.TransformPoint(W(24f, -106.4f));
@@ -1085,11 +1184,6 @@ public static class KuldharaLevelBuilder
         Prop("Charpoy_Broken", p, V(8.8f, -96.5f), 30, 1f, Col.None);
         Prop("Wood_Debris", p, V(-1.5f, -122), 70, 1f, Col.None);
 
-        // 5) The main street zigzags past two tall houses beyond the square, so the village depth is never visible from the gate.
-        Block(p, V(3.5f, -50), 0, 2, 2, 2, false);
-        Block(p, V(-3.5f, -37.5f), 0, 2, 2, 2, false);
-        Prop("Bush_Thicket", veg, V(-6.5f, -45), 0, 0.9f, Col.Trunk);
-        Prop("Bush_Thicket", veg, V(7f, -43), 0, 0.9f, Col.Trunk);
 
         // 6) Square: break the open floor with cover and sightline-stoppers, keep the four lanes and the well clear.
         var sq = Group("SquareDressing", p);
@@ -1128,7 +1222,7 @@ public static class KuldharaLevelBuilder
         RenderSettings.ambientSkyColor = new Color(0.3f, 0.27f, 0.29f);
         RenderSettings.ambientEquatorColor = new Color(0.2f, 0.17f, 0.16f);
         RenderSettings.ambientGroundColor = new Color(0.1f, 0.085f, 0.075f);
-        RenderSettings.fog = true;
+        RenderSettings.fog = false; // haze comes from the AmbientFX particles on the player
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogDensity = 0.03f;
         RenderSettings.fogColor = fogColor;
@@ -1226,11 +1320,195 @@ public static class KuldharaLevelBuilder
         Debug.Log("NAV: walkable cells " + walkable);
     }
 
+    // ---------- Arrival jeep + FPP opening drive ----------
+    // The jeep parks at JeepAt (Prologue pose); the intro drive comes in from the east along DriveWaypoints and ends exactly there.
+    const string JeepDir = "Assets/_Kuldhara/Art/Props/Jeep/";
+    static readonly Vector3 JeepAt = new Vector3(-4f, 0.03f, -149.5f);
+    const float JeepYaw = 8f, JeepLength = 3.4f, JeepModelYaw = 180f; // real Willys MB length; FBX nose points along -Z
+    static readonly Vector3 SeatEyeLocal = new Vector3(-0.35f, 1.42f, -0.35f); // left-hand drive: driver on the left
+    static readonly Vector3[] DriveWaypoints = { // relative to C; inside Boundary_Invisible (z > -183, x < 185), clear of the rubble at (27,-162)
+        new Vector3(175, 0, -173), new Vector3(135, 0, -177), new Vector3(95, 0, -176), new Vector3(57, 0, -171),
+        new Vector3(26, 0, -168), new Vector3(7, 0, -162), new Vector3(-4.9f, 0, -155.9f) };
+
+    [MenuItem("Tools/Kuldhara/Build Intro Drive")]
+    public static void BuildIntroDrive()
+    {
+        var prefab = BuildJeepPrefab();
+        var parent = GameObject.Find("Prologue").transform;
+        for (int i = parent.childCount - 1; i >= 0; i--) // every old copy, inactive ones included
+            if (parent.GetChild(i).name == "Jeep") Object.DestroyImmediate(parent.GetChild(i).gameObject);
+        var jeep = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
+        jeep.SetPositionAndRotation(C + JeepAt, Quaternion.Euler(0, JeepYaw, 0));
+
+        var phone = GameObject.Find("Recording_KabirPhone").transform;
+        var camBag = GameObject.Find("Pickup_AaravCamera").transform;
+        phone.SetPositionAndRotation(jeep.TransformPoint(0.35f, 0.71f, -0.25f), jeep.rotation * Quaternion.Euler(0, -20, 0)); // passenger seat
+        camBag.SetPositionAndRotation(jeep.TransformPoint(0.3f, 0.74f, -1.3f), jeep.rotation * Quaternion.Euler(0, 35, 0));   // rear bench
+
+        var oldRoot = GameObject.Find("Cutscene_Drive");
+        if (oldRoot) Object.DestroyImmediate(oldRoot);
+        var root = new GameObject("Cutscene_Drive").transform; // kept outside Prologue_Set so BuildPrologue never wipes it
+        var path = new GameObject("Path").transform;
+        path.SetParent(root);
+        var ter = Terrain.activeTerrain;
+        for (int i = 0; i < DriveWaypoints.Length; i++)
+        {
+            var w = new GameObject("WP" + i).transform;
+            w.SetParent(path);
+            var p = C + DriveWaypoints[i];
+            p.y = ter.SampleHeight(p) + ter.transform.position.y;
+            w.position = p;
+        }
+
+        AudioSource Source(string name, Transform under, bool loop, bool spatial)
+        {
+            var a = new GameObject(name).AddComponent<AudioSource>();
+            a.transform.SetParent(under, false);
+            a.playOnAwake = false; a.loop = loop; a.spatialBlend = spatial ? 1f : 0f;
+            a.minDistance = 0.5f; a.maxDistance = 6f;
+            return a;
+        }
+        for (int i = phone.childCount - 1; i >= 0; i--) // rebuilds must not stack audio sources on the phone
+            if (phone.GetChild(i).name == "PhoneAudio") Object.DestroyImmediate(phone.GetChild(i).gameObject);
+        var phoneAudio = Source("PhoneAudio", phone, false, true);
+        phoneAudio.spatialBlend = 0.4f; // mostly 2D so the buzz is clearly heard from the driver's seat, still placed to the right
+        phoneAudio.minDistance = 2f;
+
+        var glimpse = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Kuldhara/Art/Props/SilentOne_Placeholder.prefab"), root);
+        glimpse.name = "Glimpse";
+        glimpse.transform.SetPositionAndRotation(C + new Vector3(-16, 3.1f, -142), Quaternion.Euler(0, 120, 0));
+        glimpse.SetActive(false);
+
+        AudioClip Clip(string p) => AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Kuldhara/Audio/" + p);
+        var cam = GameObject.Find("PlayerMain").GetComponentInChildren<Camera>().transform;
+        var drive = root.gameObject.AddComponent<IntroDrive>();
+        var so = new SerializedObject(drive);
+        void Set(string f, Object v) => so.FindProperty(f).objectReferenceValue = v;
+        Set("jeep", jeep); Set("seatEye", jeep.Find("SeatEye")); Set("path", path); Set("glimpse", glimpse.transform);
+        Set("arms", cam.Find("TorchRig/FPSArms")); Set("flashlightModel", cam.Find("TorchRig/FlashlightModel"));
+        Set("engine", Source("Engine", root, true, false)); Set("wind", Source("Wind", root, true, false));
+        Set("phone", phoneAudio); Set("sfx", Source("SFX", root, false, false));
+        Set("swell", Clip("SFX/sus_swell.wav")); Set("metal", Clip("SFX/world_creak_1.wav"));
+        Set("engineFail", Clip("SFX/world_engine_fail.mp3")); Set("doorOpen", Clip("SFX/world_door_creak.wav"));
+        var ride = so.FindProperty("rideAlong");
+        ride.arraySize = 2;
+        ride.GetArrayElementAtIndex(0).objectReferenceValue = phone;
+        ride.GetArrayElementAtIndex(1).objectReferenceValue = camBag;
+        var steps = so.FindProperty("steps");
+        steps.arraySize = 4;
+        for (int i = 0; i < 4; i++) steps.GetArrayElementAtIndex(i).objectReferenceValue = Clip("SFX/Sand Walk Sound_" + "ABCD"[i] + ".wav");
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        var gm = new SerializedObject(Object.FindFirstObjectByType<GameManager>());
+        gm.FindProperty("introDrive").objectReferenceValue = drive;
+        gm.ApplyModifiedPropertiesWithoutUndo();
+        EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+    }
+
+    // Jeep prefab from the Willys FBX: URP materials remapped onto its slots, model turned nose-forward at real size, box collider, driver eye point.
+    // Moves in the intro, so not static. Wheel pivots sit at the model origin, so the wheels don't spin (shortcut: re-pivot in Blender if spin is wanted).
+    const string WillysDir = JeepDir + "willy-jeep/";
+    static readonly string[][] JeepMaterials = { // slot, base, normal, ao, metallic/smoothness (packed in Blender), max size
+        new[] { "Jeep", "Jeep_Jeep_albedo", "Jeep_Jeep_normal", "Jeep_Jeep_ao", "", "2048" },
+        new[] { "Wheel", "Tyre_low_Wheel_BaseColor", "Tyre_low_Wheel_Normal", "", "Wheel_MetallicSmooth", "1024" },
+        new[] { "Tyre", "Tyre_low_Tyre_BaseColor", "Tyre_low_Tyre_Normal", "", "Tyre_MetallicSmooth", "1024" },
+        new[] { "SpareTyre", "Tyre_low_SpareTyre_BaseColor", "Tyre_low_SpareTyre_Normal", "", "SpareTyre_MetallicSmooth", "1024" },
+        new[] { "Panel", "Panel_Panel_BaseColor", "Panel_Panel_Normal", "", "Panel_MetallicSmooth", "1024" },
+        new[] { "Seats", "Seats_Seats_BaseColor", "Seats_Seats_Normal", "", "Seats_MetallicSmooth", "1024" },
+        new[] { "SideHeadlights", "sh_SideHeadlights_BaseColor", "sh_SideHeadlights_Normal", "", "SideHeadlights_MetallicSmooth", "512" },
+        new[] { "Tools", "Tools_Tools_albedo", "Tools_Tools_normal", "Tools_Tools_ao", "Tools_MetallicSmooth", "1024" },
+        new[] { "Headlight", "Headlight_Headlight_AlbedoTransparency", "", "", "", "512" },
+        new[] { "Glass", "", "", "", "", "" },
+        new[] { "PanelGlass", "", "", "", "", "" },
+    };
+
+    static Texture2D JeepTexture(string name, int maxSize, bool normal, bool linear)
+    {
+        if (name == "") return null;
+        string path = WillysDir + "textures/" + name + ".png";
+        var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (ti.maxTextureSize != maxSize || (normal && ti.textureType != TextureImporterType.NormalMap) || ti.sRGBTexture == linear)
+        {
+            ti.maxTextureSize = maxSize;
+            if (normal) ti.textureType = TextureImporterType.NormalMap; else ti.sRGBTexture = !linear;
+            ti.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    static GameObject BuildJeepPrefab()
+    {
+        string fbx = JeepDir + "Jeep_Willys.fbx", matDir = WillysDir + "Materials";
+        if (!AssetDatabase.IsValidFolder(matDir)) AssetDatabase.CreateFolder(WillysDir.TrimEnd('/'), "Materials");
+        var mi = (ModelImporter)AssetImporter.GetAtPath(fbx);
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        foreach (var e in JeepMaterials)
+        {
+            string path = matDir + "/" + e[0] + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat) { mat = new Material(lit); AssetDatabase.CreateAsset(mat, path); }
+            int size = e[5] == "" ? 0 : int.Parse(e[5]);
+            mat.SetTexture("_BaseMap", JeepTexture(e[1], size, false, false));
+            var n = JeepTexture(e[2], size, true, true);
+            mat.SetTexture("_BumpMap", n);
+            if (n) mat.EnableKeyword("_NORMALMAP");
+            var ao = JeepTexture(e[3], size, false, true);
+            mat.SetTexture("_OcclusionMap", ao);
+            if (ao) mat.EnableKeyword("_OCCLUSIONMAP");
+            var ms = JeepTexture(e[4], size, false, true);
+            mat.SetTexture("_MetallicGlossMap", ms);
+            if (ms) { mat.EnableKeyword("_METALLICSPECGLOSSMAP"); mat.SetFloat("_Smoothness", 1f); }
+            else { mat.SetFloat("_Metallic", 0.1f); mat.SetFloat("_Smoothness", 0.35f); }
+            if (e[0].EndsWith("Glass"))
+            {
+                // transparent surface: URP Lit with alpha blending
+                mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 0f);
+                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)RenderQueue.Transparent;
+                mat.SetColor("_BaseColor", new Color(0.55f, 0.6f, 0.6f, 0.25f));
+                mat.SetFloat("_Smoothness", 0.9f);
+            }
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), e[0]), mat);
+        }
+        mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+        mi.isReadable = false; mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None;
+        mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
+        mi.importNormals = ModelImporterNormals.Import;
+        mi.SaveAndReimport();
+
+        var root = new GameObject("Jeep");
+        var model = new GameObject("Model"); // wrapper: the FBX instance keeps its own import transform
+        model.transform.SetParent(root.transform, false);
+        PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx), model.transform);
+        var rs = model.GetComponentsInChildren<MeshRenderer>();
+        Bounds Box() { var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds); return bb; }
+        model.transform.localRotation = Quaternion.Euler(0, JeepModelYaw, 0);
+        model.transform.localScale = Vector3.one * (JeepLength / Box().size.z);
+        var b = Box(); // root is at the origin here, so world bounds are local
+        model.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+        b = Box();
+        // Lower body only: the player can't walk through the jeep (step offset 0.35 m), but the cab stays open,
+        // so the interaction ray reaches the phone and camera on the seats.
+        const float bodyTop = 0.6f;
+        var box = root.AddComponent<BoxCollider>();
+        box.center = new Vector3(b.center.x, bodyTop / 2f, b.center.z);
+        box.size = new Vector3(b.size.x, bodyTop, b.size.z);
+        var eye = new GameObject("SeatEye").transform;
+        eye.SetParent(root.transform, false);
+        eye.localPosition = SeatEyeLocal;
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, JeepDir + "Jeep.prefab");
+        Object.DestroyImmediate(root);
+        return prefab;
+    }
+
     // ---------- gameplay + look ----------
     static void MoveGameplay()
     {
         var player = GameObject.Find("PlayerMain");
-        player.transform.SetPositionAndRotation(C + new Vector3(0, 0.3f, -128), Quaternion.identity);
+        player.transform.SetPositionAndRotation(C + new Vector3(0, 0.3f, -152), Quaternion.identity); // beside the parked jeep: IntroDrive hands control back here
 
         var cam = player.GetComponentInChildren<Camera>();
         cam.farClipPlane = 260;
@@ -1270,12 +1548,12 @@ public static class KuldharaLevelBuilder
         if (rng == null) rng = new System.Random(1337);
 
         // Cold moon: dim enough that the flashlight and zone lights carry the scene.
-        sun.transform.rotation = Quaternion.Euler(24, 150, 0); // low in the north-west: the moon hangs over the gate at spawn
+        sun.transform.rotation = Quaternion.Euler(38, 205, 0);
         sun.useColorTemperature = false;
-        sun.color = new Color(0.55f, 0.68f, 0.95f);
-        sun.intensity = 0.5f;
-        sun.shadows = LightShadows.Hard;
-        sun.shadowStrength = 0.85f;
+        sun.color = new Color(0.58f, 0.63f, 0.78f);
+        sun.intensity = 0.32f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.75f;
         RenderSettings.sun = sun;
         var fogColor = new Color(0.045f, 0.06f, 0.09f);
         var sky = MatAsset("Assets/_Kuldhara/Art/Environment/Sky/Kuldhara_Night_Sky.mat", () => new Material(Shader.Find("Kuldhara/NightSkyMobile")));
@@ -1287,12 +1565,12 @@ public static class KuldharaLevelBuilder
         RenderSettings.skybox = sky;
 
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.17f, 0.21f, 0.31f);
-        RenderSettings.ambientEquatorColor = new Color(0.12f, 0.15f, 0.21f);
-        RenderSettings.ambientGroundColor = new Color(0.06f, 0.07f, 0.09f);
+        RenderSettings.ambientSkyColor = new Color(0.20f, 0.22f, 0.32f);
+        RenderSettings.ambientEquatorColor = new Color(0.15f, 0.14f, 0.16f);
+        RenderSettings.ambientGroundColor = new Color(0.07f, 0.06f, 0.06f);
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
         RenderSettings.reflectionIntensity = 0.1f;
-        RenderSettings.fog = true;
+        RenderSettings.fog = false; // haze comes from the AmbientFX particles on the player
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogDensity = 0.03f; // nothing past ~80m is visible, so the far clip can drop to 120m
         RenderSettings.fogColor = fogColor;
@@ -1360,7 +1638,7 @@ public static class KuldharaLevelBuilder
         var torch = new Color(1f, 0.5f, 0.18f);
         ZoneLight(p, "Gate_Torch", new Vector3(0, 6, -98), torch, 7f, 18, 5f);
         ZoneLight(p, "Square_Torch", new Vector3(SquareAt.x, 3.5f, SquareAt.y), torch, 4f, 16, 5f);
-        ZoneLight(p, "Haveli_Blood", new Vector3(0, 7, 99), blood, 6f, 24, 1.2f);
+        ZoneLight(p, "Haveli_Blood", H(0, 7, 99), blood, 6f, 24, 1.2f);
         ZoneLight(p, "Temple_Blood", new Vector3(TempleAt.x, 4, TempleAt.y - 18), blood, 5f, 18, 1.5f);
         ZoneLight(p, "CursedWell_Sick", new Vector3(Cursed.x, 3, Cursed.y), sick, 5f, 20, 0.8f);
         ZoneLight(p, "Baori_Sick", new Vector3(Baori.x, -2, Baori.y), sick, 4f, 20, 0.8f);
