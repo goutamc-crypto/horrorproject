@@ -60,6 +60,7 @@ public class TorchController : MonoBehaviour
         glow.SetActive(on);
     }
 
+    public void Restore(float charge01, bool on) { battery = charge01 * batterySeconds; SetOn(on); }
     public void AddBattery(float seconds) => battery = Mathf.Min(batterySeconds, battery + seconds);
 
     private void Update()

@@ -23,14 +23,18 @@ public class SequencePuzzle : MonoBehaviour
     private void Start()
     {
         var gm = GameManager.Instance;
-        if (gm && gm.StoryDone(id)) { solved = true; foreach (var p in pieces) if (slots.Length > p.Index) p.PlaceAt(slots[p.Index]); }
+        if (!gm) return;
+        solved = gm.StoryDone(id);
+        while (step < pieces.Length && (solved || gm.HasKey(StepKey(step)))) step++;
+        foreach (var p in pieces) if (p.Index < step) Place(p);
     }
 
     public void Press(PuzzlePiece piece)
     {
         if (solved || piece.Placed) return;
         if (piece.Index != step) { Fail(); return; }
-        if (slots.Length > step) piece.PlaceAt(slots[step]); else piece.MarkPlaced();
+        Place(piece);
+        if (GameManager.Instance) GameManager.Instance.AddKey(StepKey(step)); // half-done puzzles survive a save
         step++;
         Play(placeSound, piece.transform.position);
         if (step < pieces.Length) return;
@@ -40,8 +44,12 @@ public class SequencePuzzle : MonoBehaviour
         onSolved.Invoke();
     }
 
+    private string StepKey(int i) => "step:" + id + ":" + i;
+    private void Place(PuzzlePiece p) { if (slots.Length > p.Index) p.PlaceAt(slots[p.Index]); else p.MarkPlaced(); }
+
     private void Fail()
     {
+        if (GameManager.Instance) for (int i = 0; i < step; i++) GameManager.Instance.RemoveKey(StepKey(i));
         step = 0;
         foreach (var p in pieces) p.ResetHome();
         Play(wrongSound, transform.position);

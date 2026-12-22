@@ -3,7 +3,12 @@ guid: ae8f3afed97016b4da6354e2e609abd8
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Kit_Sandstone
+    second: {fileID: 2100000, guid: d6b722a03724bc048a6e7c64f86f1818, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

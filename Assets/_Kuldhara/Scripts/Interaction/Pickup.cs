@@ -14,6 +14,7 @@ public class Pickup : Interactable
     [SerializeField] private float batterySeconds = 90f;
     [SerializeField] private AudioClip clip; // Recording only
     [SerializeField] private string prompt; // overrides the default prompt (e.g. "Place the anklet")
+    [SerializeField] private bool stays; // an inscription: can be read again
 
     public override string Prompt => !string.IsNullOrEmpty(prompt) ? prompt : kind == Kind.Recording ? "Play recording" : "Pick up";
 
@@ -41,6 +42,6 @@ public class Pickup : Interactable
                 if (gm && !string.IsNullOrEmpty(text)) gm.Toast(text, 5f);
                 break;
         }
-        gameObject.SetActive(false);
+        if (!stays) gameObject.SetActive(false);
     }
 }

@@ -12,7 +12,8 @@ Local coords = metres from map centre (430,0,355), +z north. Status: DONE / PART
 | Drive; Kabir's last voice message plays on the phone | `Cutscene_Drive` + `IntroDrive.cs` (phone only buzzes now); message is the `Recording_KabirPhone` pickup (`Kabir_Voice_A`) after the drive | CONFLICT (canon: plays during the drive; clip wording must match canon) |
 | Aarav's thoughts during the drive, engine dies | `GameManager.introLines` (scene value) | DONE (canon text) |
 | Exit vehicle, quiet village | spawn (0,-152), jeep (-4,-150) | DONE |
-| Camera from jeep, photograph entrance | `PrologueBeat`, `PhotoTarget` at gate | Not in canon (open decision) |
+| Camera from jeep, photograph entrance | `PrologueBeat`, `PhotoTarget` at the maze mouth (0,-144.6) | Not in canon (open decision) |
+| The Farewell Lamps: walled maze x -14..14, z -144..-124; three lamps in the order of the inscription (water (-12.9,-138) → bread (3.1,-125.7) → threshold (13,-139)) open the iron gate (0,-124) | `PrologueMazeBuilder` (Tools/Kuldhara/Build Prologue Maze), `PZ_FarewellLamps` (SequencePuzzle `PROLOGUE_FAREWELL_LAMPS`), `Maze_Gate`, `T_PROLOGUE_MAZE_*` | DONE (play-tested; not in canon document, added on request 2026-12-22) |
 | Neck + S-bend, gate (0,-94) | Prologue_Set, `T_PROLOGUE_VILLAGE_GATE_ENTERED` | DONE |
 | Window silhouette (-8,-85) | `SilentOne_Window`, `T_PROLOGUE_FIRST_SILHOUETTE` | DONE (canon: distant hint) |
 | Voice behind stone gate "Bhai... tu aa gaya?" (16,-105) | `T_PROLOGUE_KABIR_VOICE_HEARD`, `Kabir_TuAaGaya` | DONE (curse mimicry: supports the final twist) |

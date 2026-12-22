@@ -165,6 +165,9 @@ public static class StoryBuilderCh3
         sl.color = new Color(0.6f, 0.75f, 1f); sl.range = 8f; sl.intensity = 1.5f; sl.shadows = LightShadows.None;
         spirit.SetActive(false);
         var silent = Figure("SO_Finale", L(41.5f, 0, 58), 90, beam: false, offscreen: false, unseen: false, after: 0);
+        // Kabir, human again: stands where the Silent One was, facing the altar (shown by the release)
+        var kabir = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Kuldhara/Art/Characters/Kabir/Kabir.prefab"), set);
+        kabir.name = "Kabir_Released"; kabir.transform.SetPositionAndRotation(L(41.5f, 0, 58), Quaternion.Euler(0, 90, 0)); kabir.SetActive(false);
         Box("Altar", set, L(46, 0.5f, 59), new Vector3(2, 1, 1.2f), wallMat);
         Lamp(L(46, 3f, 57), 8f, 0.7f);
 
@@ -221,8 +224,8 @@ public static class StoryBuilderCh3
         UnityEventTools.AddPersistentListener(Ev(r3, "onFire"), r4.Fire);
         var r2 = Trig("T_ENDING_KABIR", fin, L(46, 1.5f, 59), null, 0, req: null, delay: 6f, toast: "Kabir: \"Bhai... tu sach mein aa gaya.\"");
         UnityEventTools.AddPersistentListener(Ev(r2, "onFire"), r3.Fire);
-        var rel = Trig("T_FINALE_RELEASE", fin, L(46, 1.5f, 59), null, 0, req: null, hide: silent,
-            toast: "Light pours off the altar. The Silent One folds to the floor... and when it settles, it's Kabir. Just Kabir.");
+        var rel = Trig("T_FINALE_RELEASE", fin, L(46, 1.5f, 59), null, 0, req: null, hide: silent, show: kabir, lookAt: kabir.transform,
+            toast: "Light pours off the altar. The Silent One folds in on itself... and when it settles, it's Kabir. Just Kabir.");
         UnityEventTools.AddPersistentListener(Ev(rel, "onFire"), r2.Fire);
         UnityEventTools.AddPersistentListener(Ev(mseq, "onSolved"), rel.Fire);
 
@@ -259,14 +262,14 @@ public static class StoryBuilderCh3
     }
 
     // ---- helpers ----
-    static GameObject Find(string n) { var g = FindOpt(n); if (!g) throw new System.Exception("missing " + n); return g; }
-    static GameObject FindOpt(string n)
+    internal static GameObject Find(string n) { var g = FindOpt(n); if (!g) throw new System.Exception("missing " + n); return g; }
+    internal static GameObject FindOpt(string n)
     {
         foreach (var t in Resources.FindObjectsOfTypeAll<Transform>()) if (t.name == n && t.gameObject.scene.IsValid()) return t.gameObject;
         return null;
     }
 
-    static GameObject Box(string n, Transform p, Vector3 pos, Vector3 size, Material m)
+    internal static GameObject Box(string n, Transform p, Vector3 pos, Vector3 size, Material m)
     {
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = n; g.transform.SetParent(p, false);
         g.transform.position = pos; g.transform.localScale = size; g.GetComponent<Renderer>().sharedMaterial = m;
@@ -283,7 +286,7 @@ public static class StoryBuilderCh3
     }
 
     static GameObject Prop(string n, Vector3 pos, Vector3 size, Material m) { var g = Box(n, set, pos, size, m); Object.DestroyImmediate(g.GetComponent<BoxCollider>()); return g; }
-    static GameObject Point(string n, Transform p, Vector3 pos) { var g = new GameObject(n); g.transform.SetParent(p, false); g.transform.position = pos; return g; }
+    internal static GameObject Point(string n, Transform p, Vector3 pos) { var g = new GameObject(n); g.transform.SetParent(p, false); g.transform.position = pos; return g; }
 
     static void Lamp(Vector3 pos, float range, float intensity)
     {
@@ -335,7 +338,7 @@ public static class StoryBuilderCh3
         => Trig(n, p, pos, size, req, show is GameObject one ? new[] { one } : (GameObject[])show, toast, objective, delay, hide, lookAt, clipSting, fireFrom);
 
     // size null = no collider: fired by code/events only (interaction, chained dialogue)
-    static StoryTrigger Trig(string n, Transform p, Vector3 pos, Vector3? size, string req, GameObject[] show, string toast, string objective,
+    internal static StoryTrigger Trig(string n, Transform p, Vector3 pos, Vector3? size, string req, GameObject[] show, string toast, string objective,
         float delay, GameObject hide, Transform lookAt, bool clipSting, GameObject fireFrom)
     {
         var g = Point(n, p, pos);
@@ -351,7 +354,7 @@ public static class StoryBuilderCh3
         return st;
     }
 
-    static UnityEvent Ev(Object c, string field)
+    internal static UnityEvent Ev(Object c, string field)
     {
         for (var t = c.GetType(); t != null; t = t.BaseType)
         {
@@ -361,7 +364,7 @@ public static class StoryBuilderCh3
         throw new System.Exception("no event " + field);
     }
 
-    static void Set(Object c, string prop, object v)
+    internal static void Set(Object c, string prop, object v)
     {
         var so = new SerializedObject(c); var p = so.FindProperty(prop);
         if (p == null) throw new System.Exception(c.GetType().Name + " has no " + prop);
@@ -377,7 +380,7 @@ public static class StoryBuilderCh3
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void SetArr(Object c, string prop, params Object[] v)
+    internal static void SetArr(Object c, string prop, params Object[] v)
     {
         var so = new SerializedObject(c); var p = so.FindProperty(prop); p.arraySize = v.Length;
         for (int i = 0; i < v.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = v[i];

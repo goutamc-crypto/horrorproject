@@ -30,11 +30,11 @@ Material:
     - _MoonSize: 0.0085
     - _StarAmount: 0.6
     m_Colors:
-    - _CloudColor: {r: 0.02, g: 0.025, b: 0.04, a: 1}
+    - _CloudColor: {r: 0.045, g: 0.055, b: 0.08, a: 1}
     - _HaloColor: {r: 0.21999997, g: 0.29999998, b: 0.45, a: 1}
-    - _Horizon: {r: 0.12, g: 0.14, b: 0.19, a: 1}
+    - _Horizon: {r: 0.1, g: 0.13, b: 0.18, a: 1}
     - _MoonColor: {r: 0.86, g: 0.9, b: 1, a: 1}
-    - _MoonDir: {r: 0.33302778, g: 0.6156615, b: 0.71418047, a: 0}
-    - _Zenith: {r: 0.008, g: 0.012, b: 0.028, a: 1}
+    - _MoonDir: {r: 0.6795584, g: 0.6695649, b: -0.2998052, a: 0}
+    - _Zenith: {r: 0.018, g: 0.026, b: 0.05, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -3,7 +3,22 @@ guid: cfc3092751af08042a60a8183588315e
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Kit_Dark
+    second: {fileID: 2100000, guid: 916fd11859d644047b954f285e7da5d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Kit_Sandstone
+    second: {fileID: 2100000, guid: d6b722a03724bc048a6e7c64f86f1818, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Kit_Wood
+    second: {fileID: 2100000, guid: aa6402356c5a4e44fbe444997fd861b6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

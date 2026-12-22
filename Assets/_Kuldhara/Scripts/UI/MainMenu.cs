@@ -7,7 +7,9 @@ using UnityEngine.SceneManagement;
 public class MainMenu : MonoBehaviour
 {
     public const string MenuScene = "MainMenu", GameScene = "GameScene";
-    public const string SaveKey = "save_chapter"; // written by the checkpoint system
+    public const string SaveKey = "save_chapter"; // written by GameManager (see SaveData)
+
+    public static bool Resume; // set by Continue; anything else that opens the game scene starts a new game
 
     [SerializeField] private GameObject continueButton, settingsPanel, confirmNewPanel;
     [SerializeField] private CanvasGroup fade;
@@ -30,7 +32,7 @@ public class MainMenu : MonoBehaviour
         background.anchoredPosition = new Vector2(Mathf.Sin(t * 0.03f) * 25f, Mathf.Cos(t * 0.04f) * 12f);
     }
 
-    public void Continue() => Load();
+    public void Continue() { Resume = true; Load(); }
     public void NewGame()
     {
         if (PlayerPrefs.HasKey(SaveKey)) confirmNewPanel.SetActive(true);
@@ -40,6 +42,7 @@ public class MainMenu : MonoBehaviour
     public void StartNewGame()
     {
         PlayerPrefs.DeleteKey(SaveKey);
+        Resume = false;
         Load();
     }
 

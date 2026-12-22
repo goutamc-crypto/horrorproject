@@ -14,7 +14,8 @@ public class PhotoTarget : MonoBehaviour
     [SerializeField] private float range = 15f;
     public UnityEvent onPhotographed;
 
-    public bool Taken { get; private set; }
+    private bool taken;
+    public bool Taken => taken || (GameManager.Instance && GameManager.Instance.HasKey("photo:" + id)); // the key survives a save
     public float Range => range;
 
     private void OnEnable() => All.Add(this);
@@ -22,7 +23,7 @@ public class PhotoTarget : MonoBehaviour
 
     public void Photograph()
     {
-        Taken = true;
+        taken = true;
         var gm = GameManager.Instance;
         if (gm)
         {

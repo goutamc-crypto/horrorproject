@@ -3,7 +3,17 @@ guid: 3850ca5abf7c8fa44bd17018cc31f7d4
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Haveli_Dark
+    second: {fileID: 2100000, guid: 916fd11859d644047b954f285e7da5d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Haveli_Sandstone
+    second: {fileID: 2100000, guid: d6b722a03724bc048a6e7c64f86f1818, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

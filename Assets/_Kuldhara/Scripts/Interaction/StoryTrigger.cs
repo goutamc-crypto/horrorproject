@@ -21,7 +21,11 @@ public class StoryTrigger : MonoBehaviour
     [SerializeField] private float lookTime = 2f;
     [SerializeField] private UnityEvent onFire;
 
-    private bool busy;
+    public static bool AnyRunning => running > 0; // a beat is mid-delay or its figure is still showing: not a moment to save
+    private static int running;
+    private bool busy, counted;
+
+    private void OnDisable() { if (counted) { counted = false; running--; } } // disabling or unloading kills the coroutine
 
     private void Reset() { var c = GetComponent<Collider>(); if (c) c.isTrigger = true; }
 
@@ -34,6 +38,7 @@ public class StoryTrigger : MonoBehaviour
         if (!string.IsNullOrEmpty(requiresKey) && !gm.HasKey(requiresKey)) return;
         busy = true;
         gm.MarkStory(id);
+        if (isActiveAndEnabled) { counted = true; running++; }
         StartCoroutine(Run(gm));
     }
 
@@ -58,5 +63,6 @@ public class StoryTrigger : MonoBehaviour
             foreach (var g in show) if (g) g.SetActive(false);
             if (unlockAfterHide) foreach (var d in lockDoors) if (d) d.Unlock();
         }
+        if (counted) { counted = false; running--; }
     }
 }

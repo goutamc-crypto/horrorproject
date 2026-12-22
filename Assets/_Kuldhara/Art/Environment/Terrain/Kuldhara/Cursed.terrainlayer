@@ -7,17 +7,17 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Cursed
-  m_DiffuseTexture: {fileID: 2800000, guid: 7d1b48b9d48b1754e818573ce5315e1b, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 6c2018a4f42dd254da00c39e4eca9057, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: 93a0a914d4220ee4f930ac3464abb95f, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 648f0f83c95b96440b1ba0283afadcfc, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 9, y: 9}
+  m_TileSize: {x: 3, y: 3}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
   m_Smoothness: 0
-  m_NormalScale: 0.8
+  m_NormalScale: 1.3
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.62, y: 0.52, z: 0.42, w: 1}
+  m_DiffuseRemapMax: {x: 0.66, y: 0.55, z: 0.48, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
   m_SmoothnessSource: 0

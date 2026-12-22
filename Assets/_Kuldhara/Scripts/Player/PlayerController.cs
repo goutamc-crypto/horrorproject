@@ -388,6 +388,12 @@ public class PlayerController : MonoBehaviour
     private Vector3 focusPoint;
     private float focusUntil;
 
+    public void SetYaw(float degrees)
+    {
+        yaw = degrees;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+    }
+
     public void FocusOn(Vector3 point, float seconds)
     {
         focusPoint = point;

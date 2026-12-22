@@ -7,6 +7,7 @@ public class IntroDrive : MonoBehaviour
 {
     [SerializeField] private Transform jeep, seatEye, arms, flashlightModel, path, glimpse;
     [SerializeField] private Transform[] rideAlong; // props sitting in the cab (phone, camera bag) travel with the jeep
+    [SerializeField] private Light headlight; // on with the ignition, stutters and dies with the engine
     [SerializeField] private AudioSource engine, wind, phone, sfx;
     [SerializeField] private AudioClip ignition, phoneBuzz, swell, metal, engineFail, doorOpen;
     [SerializeField] private AudioClip[] steps;
@@ -16,8 +17,12 @@ public class IntroDrive : MonoBehaviour
 
     private const int Samples = 512;
     private const float Step = 0.02f;
+    private bool skipped;
     private Vector3[] pts;
     private float[] len, cum;
+
+    // Ends the drive at the next frame; Play() still runs its full hand-back, so nothing is left in the jeep.
+    public void Skip() => skipped = true;
 
     public IEnumerator Play(CanvasGroup fade, string[] lines)
     {
@@ -49,11 +54,11 @@ public class IntroDrive : MonoBehaviour
         Vector2 look = Vector2.zero;
         Quaternion rot = PoseAt(0f, endRot, out Vector3 pos);
         float prev = -1f;
-        for (float t = 0f; t < driveEnd; prev = t, t += Time.deltaTime)
+        for (float t = 0f; t < driveEnd && !skipped; prev = t, t += Time.deltaTime)
         {
             bool At(float a) => prev < a && t >= a;
             if (At(1.5f)) One(sfx, ignition);
-            if (At(2.5f)) { engine.Play(); wind.Play(); }
+            if (At(2.5f)) { engine.Play(); wind.Play(); if (headlight) headlight.enabled = true; }
             if (t < 7f) fade.alpha = 1f - Mathf.InverseLerp(4f, 6.5f, t);
             if (At(9f)) Say(lines, 0);
             if (At(14f)) Say(lines, 1);
@@ -66,6 +71,7 @@ public class IntroDrive : MonoBehaviour
             if (At(66f)) Say(lines, lines.Length - 1); // canon: no recording in the drive, the phone only buzzes
 
             float speed = Speed(t);
+            if (headlight && t > 63f) headlight.enabled = Mathf.PerlinNoise(t * 9f, 3f) < Mathf.Lerp(0.8f, 0.1f, (t - 63f) / 9f);
             engine.pitch = 0.75f + 0.55f * speed;
             if (t > 63f) engine.volume = Mathf.Lerp(engine.volume, speed, Time.deltaTime * 4f);
 
@@ -81,12 +87,20 @@ public class IntroDrive : MonoBehaviour
             yield return null;
         }
 
-        jeep.SetPositionAndRotation(endPos, endRot); // exact Prologue pose
-        engine.Stop();
-        yield return new WaitForSeconds(1.2f);
-        for (float t = 0f; t < 0.6f; t += Time.deltaTime) { fade.alpha = t / 0.6f; yield return null; }
+        if (!skipped)
+        {
+            jeep.SetPositionAndRotation(endPos, endRot); // exact Prologue pose
+            engine.Stop();
+            for (float t = 0f; t < 1.2f && !skipped; t += Time.deltaTime) yield return null;
+        }
+        for (float a = fade.alpha; a < 1f; a += Time.deltaTime / 0.6f) { fade.alpha = a; yield return null; }
         fade.alpha = 1f;
-        One(sfx, doorOpen);
+        jeep.SetPositionAndRotation(endPos, endRot); // skipped mid-drive: jump there under black
+        if (glimpse) glimpse.gameObject.SetActive(false);
+        if (skipped) { engine.Stop(); phone.Stop(); sfx.Stop(); }
+        else One(sfx, doorOpen);
+
+        if (headlight) headlight.enabled = false;
 
         // Hand back under black: camera and arms return to PlayerMain, which never moved.
         camT.SetParent(camParent, false);
@@ -99,8 +113,8 @@ public class IntroDrive : MonoBehaviour
         cam.farClipPlane = far;
         for (int i = 0; i < rideAlong.Length; i++) rideAlong[i].SetParent(props[i], true);
 
-        yield return new WaitForSeconds(0.9f);
-        for (int i = 0; i < 3 && steps.Length > 0; i++) { One(sfx, steps[i % steps.Length], 0.8f); yield return new WaitForSeconds(0.45f); }
+        if (!skipped) yield return new WaitForSeconds(0.9f);
+        for (int i = 0; !skipped && i < 3 && steps.Length > 0; i++) { One(sfx, steps[i % steps.Length], 0.8f); yield return new WaitForSeconds(0.45f); }
         wind.Stop();
         gameObject.SetActive(false);
     }

@@ -5,14 +5,16 @@ public class PuzzlePiece : Interactable
 {
     [SerializeField] private int index;
     [SerializeField] private string prompt = "Place";
+    [SerializeField] private GameObject placedVisual; // optional: shown while placed (a lamp's flame)
 
     private SequencePuzzle puzzle;
     private Vector3 homePos;
     private Quaternion homeRot;
 
     public int Index => index;
-    public bool Placed { get; private set; }
-    public override string Prompt => prompt;
+    private bool placed;
+    public bool Placed { get => placed; private set { placed = value; if (placedVisual) placedVisual.SetActive(value); } }
+    public override string Prompt => placedVisual && placed ? null : prompt;
 
     private void Awake()
     {

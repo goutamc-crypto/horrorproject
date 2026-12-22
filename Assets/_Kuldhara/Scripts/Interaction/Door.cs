@@ -11,12 +11,24 @@ public class Door : Interactable
     [SerializeField] private string lockedMessage = "It's locked.";
 
     public bool IsOpen { get; private set; }
+    public string KeyId => keyId;
     public bool IsLocked => !string.IsNullOrEmpty(keyId);
 
     private Quaternion closedRotation;
+    private bool ready;
     private Coroutine swing;
 
-    private void Awake() => closedRotation = transform.localRotation;
+    private void Awake() => Init();
+    private void Init() { if (!ready) { ready = true; closedRotation = transform.localRotation; } }
+
+    // Loaded save: jump to the state without the swing. Can run before Awake (door inside a set that is still inactive).
+    public void Restore(string key, bool open)
+    {
+        Init();
+        keyId = key;
+        IsOpen = open;
+        if (open) transform.localRotation = closedRotation * Quaternion.Euler(0f, openAngle, 0f);
+    }
 
     public override string Prompt => IsOpen ? "Close" : IsLocked ? "Locked" : "Open";
 
